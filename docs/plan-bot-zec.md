@@ -1,6 +1,6 @@
-# Plan — băncile pe ZEC singur (D, E, F)
+# Plan — băncile pe ZEC singur (D, E, F, G)
 
-Scris pe 15.11.2026. **Stare: codat și probat local pe 15.11.2026; pornește la prima oră de după migrație și deploy.** Continuă `plan-bot.md`,
+Scris pe 15.11.2026. **Stare: D, E, F rulează din 15.11.2026. G adăugată pe 22.11.2026 (§6), pornește singură la prima oră de după deploy, fără migrație.** Continuă `plan-bot.md`,
 care rămâne sursa de adevăr pentru băncile A, B, C și pentru mecanica motorului.
 
 ## 1. Ce se adaugă și ce nu se atinge
@@ -106,7 +106,46 @@ Hotărât cu Cristi pe 15.11.2026 și făcut așa:
   o poate infirma dacă F rămâne clar sub E;
 - regulile nu se schimbă pe parcurs. Altă regulă = altă bancă.
 
-## 6. Ce nu se face
+## 6. Banca G — adăugată pe 22.11.2026
+
+Cerută de Cristi pe 22.11.2026: „ce avem lăsăm neschimbat, dar vreau să mai fac și
+altceva”. Două lucruri care cresc profitul fără predicție: o proporție mai mare de
+crypto și dobânda pe USDC-ul care stă degeaba.
+
+| Banca | Regula |
+|---|---|
+| **G** | 70% ZEC, 30% USDC, reechilibrare la abatere > 5 pp, fără excepție. USDC-ul primește **3% pe an**, compus orar, doar pe sold pozitiv. |
+
+**De unde vin cifrele.** Simulare 22.11.2026 (ore spot ZECUSDT 2020-02 → 2026-11,
+comision 0,125%/parte, bandă 5 pp; în scratchpad-ul sesiunii, `proportii.py`):
+
+| ZEC | randament anual 2020–26 | cea mai mare scădere | 2023–26 | scădere |
+|---|---|---|---|---|
+| 50% (D) | +44,5% | 69% | +73,7% | 44% |
+| 70% (G) | +52,5% | 83% | +102,6% | 57% |
+
+Randament pe cădere (Calmar) practic egal între 30% și 80% → G nu e „mai bună”, e
+**mai riscantă în aceeași măsură**. Aștept mai mult randament și căderi mai mari decât D.
+
+**Dobânda: 3%** e mijlocul ratelor găsite pe 22.11.2026 pentru USDC flexibil (2–4% de
+bază; promoțiile Binance de până la 5% sunt temporare și pe trepte). Doar flexibil:
+botul poate avea nevoie de cash în orice oră. Dobânda curge și în orele pierdute de
+cron (un depozit real câștigă oricum). Adaugă cam 0,3 × 3% ≈ +0,9 pp pe an.
+
+**Implementare.** `z_dobanda` în `bot-reguli.php`, chemată de motor înaintea lui
+`z_pasOra`, cu orele scurse de la ultima evaluare a băncii. `z_pasOra` și băncile
+D, E, F nu s-au schimbat (aceleași rezultate, la zecimală, înainte și după, pe
+59 649 de ore ZEC). G = o simulare Python independentă, la zecimală, pe aceleași ore.
+Fără migrație: G pornește singură la prima rulare de după deploy. Dobânda nu are
+tabel al ei; API-ul o socotește: USDC − inițial + Σ(cantitate × preț + comision).
+
+**Citirea (preînregistrat acum):** G a pornit mai târziu, deci se compară cu D **din
+ora pornirii lui G** (valoarea lui D din `b_evolutie` la ora aceea), nu de la 15.11.
+La 3 luni mecanica; la 12 luni G față de D — randament, cea mai mare scădere,
+dobânda adunată. Așteptare: G peste D la randament dacă ZEC urcă, sub D dacă scade;
+raportul randament/cădere apropiat. Regulile nu se schimbă pe parcurs.
+
+## 7. Ce nu se face
 
 - Fără chei API, fără ordine reale. Trecerea pe bani reali e proiect separat, cu
   confirmare explicită, și redeschide discuția despre parolă.

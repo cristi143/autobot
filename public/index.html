@@ -39,9 +39,11 @@
   <section>
     <h2>Băncile pe ZEC singur</h2>
     <p class="intro">
-      Trei bănci de câte 1000 USDC fictivi, pornite mai târziu, toate în aceeași oră, doar pe ZEC.
+      Bănci de câte 1000 USDC fictivi, doar pe ZEC. D, E, F au pornit în aceeași oră;
       <b>D</b> și <b>E</b> diferă prin cât ZEC țin; <b>F</b> e E plus excepția de după panică.
-      Se compară între ele, nu cu băncile pe coș: au pornit la altă dată.
+      <b>G</b> (din 22.11.2026) e varianta mai agresivă: 70% ZEC, iar USDC-ul primește
+      3% dobândă pe an, cât ar da un depozit flexibil. Se compară între ele, nu cu băncile
+      pe coș, care au pornit la altă dată; G a pornit și ea mai târziu decât D, E, F.
     </p>
     <div class="banci" id="banci-zec"></div>
   </section>
@@ -99,7 +101,8 @@
     <b>Cum decide:</b> o dată pe oră, după închiderea lumânării de 1h. A și B țin
     50% în crypto (1/6 pe monedă) și reechilibrează când o monedă se abate cu peste
     5% din capital. B adaugă excepția de după panică. D, E și F fac același lucru
-    doar pe ZEC: 50%, 30%, respectiv 30% cu excepție la 55%. Cumpără la ask, vinde la bid,
+    doar pe ZEC: 50%, 30%, respectiv 30% cu excepție la 55%; G ține 70% ZEC și
+    primește 3% dobândă pe an pe USDC. Cumpără la ask, vinde la bid,
     comision <span id="comision">0,075</span>% pe parte, fără levier. Orele în care
     cronul n-a rulat se notează ca pierdute, fără tranzacții. Regulile sunt fixe:
     nu se schimbă pe parcurs și nu primesc comenzi de aici.

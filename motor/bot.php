@@ -16,9 +16,10 @@
  *
  * Banca C (pasivă) cumpără o singură dată, la prima rulare, apoi doar se evaluează.
  *
- * Băncile D, E, F (doar ZEC, ../docs/plan-bot-zec.md) rulează în aceeași oră, pe
- * același semnal și aceleași prețuri, cu regulile lor (z_pasOra). Pornesc la prima
- * rulare în care nu există încă, fără să atingă A, B, C.
+ * Băncile D, E, F, G (doar ZEC, ../docs/plan-bot-zec.md) rulează în aceeași oră, pe
+ * același semnal și aceleași prețuri, cu regulile lor (z_pasOra; G primește înainte
+ * dobânda pe USDC, z_dobanda). D, E, F au pornit împreună; G a venit mai târziu și
+ * pornește singură la prima rulare în care nu există, fără să atingă celelalte.
  *
  * Pentru o probă locală, calea configurării se poate da prin AUTOBOT_CONFIG, iar
  * configurarea poate avea `db.dsn` (de exemplu sqlite:...). De aceea SQL-ul de
@@ -342,17 +343,22 @@ if ($A2['usdc'] < -1e-6 || $B2['usdc'] < -1e-6) {
     incheie('eroare', $H, $pierdute);
 }
 
-/* ------------------------------------------- băncile pe ZEC singur (D, E, F) */
+/* ---------------------------------------- băncile pe ZEC singur (D, E, F, G) */
 
 $zExista = (int)$pdo->query("SELECT COUNT(*) FROM b_banci WHERE banca IN ('D','E','F')")->fetchColumn();
-if ($zExista !== 0 && $zExista !== count(Z_BANCI)) {
+if ($zExista !== 0 && $zExista !== 3) {
     spune('Una dintre băncile D, E, F lipsește din b_banci.');
     incheie('eroare', $H, $pierdute);
 }
-$zPrima = $zExista === 0;
-if ($zPrima) { spune('Pornesc băncile pe ZEC: D, E, F, câte ' . CAPITAL . ' USDC.'); }
+$zNoi = [];
+foreach (array_keys(Z_BANCI) as $b) {
+    $zNoi[$b] = !$pdo->query("SELECT 1 FROM b_banci WHERE banca = " . $pdo->quote($b))->fetchColumn();
+}
+if ($zExista === 0) { spune('Pornesc băncile pe ZEC: D, E, F, câte ' . CAPITAL . ' USDC.'); }
+if ($zExista !== 0 && $zNoi['G']) { spune('Pornesc banca G (70% ZEC + dobândă pe USDC), ' . CAPITAL . ' USDC.'); }
 
 foreach (Z_BANCI as $b => $regula) {
+    $zPrima = $zNoi[$b];
     if ($zPrima) {
         $s = z_stareNoua(CAPITAL);
     } else {
@@ -367,6 +373,13 @@ foreach (Z_BANCI as $b => $regula) {
                 $s['exc'] = ['expira' => intdiv((int)$e['expira_ora'], ORA_MS), 'activa' => $e['inchisa_ora'] === null];
             }
         }
+    }
+    // dobânda pe USDC (doar G): pentru toate orele scurse de la ultima evaluare a
+    // băncii, inclusiv cele pierdute de cron; la pornire, nimic
+    if ($regula['dobanda'] !== null && !$zPrima) {
+        $ultimaB = (int)$pdo->query("SELECT MAX(ora) FROM b_evolutie WHERE banca = " . $pdo->quote($b))->fetchColumn();
+        [$s, $dob] = z_dobanda($b, $s, $ultimaB > 0 ? intdiv($H - $ultimaB, ORA_MS) : 0);
+        if ($dob > 0) { spune(sprintf('  %s: dobândă %.4f USDC', $b, $dob)); }
     }
     [$s2, $t] = z_pasOra($b, $s, $Hh, $semnale[Z_MONEDA], $pret[Z_MONEDA], $comision);
     if ($zPrima) {   // la pornire nu e o reechilibrare, e prima cumpărare

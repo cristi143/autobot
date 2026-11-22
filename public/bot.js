@@ -9,7 +9,7 @@
 
   /* Se schimbă LA FIECARE modificare din public/. `api/bot.php` o citește de pe
      disc, iar pagina compară: diferite = browserul rulează cod vechi din cache. */
-  var VERSIUNE = "2026-11-15-zec-1";
+  var VERSIUNE = "2026-11-22-g-1";
 
   var REGULI = {
     A: "50% crypto (1/6 pe monedă), reechilibrare la abatere peste 5%",
@@ -17,7 +17,8 @@
     C: "pasivă: o treime în fiecare monedă la pornire, apoi nimic",
     D: "50% ZEC, 50% USDC, reechilibrare la abatere peste 5%",
     E: "30% ZEC, 70% USDC, reechilibrare la abatere peste 5%",
-    F: "ca E, plus excepția: după panică pe ZEC, 55% timp de 24 h"
+    F: "ca E, plus excepția: după panică pe ZEC, 55% timp de 24 h",
+    G: "70% ZEC, 30% USDC, reechilibrare la abatere peste 5%, plus 3% dobândă pe an pe USDC"
   };
   var MONEDE_GRUP = { cos: ["BTCUSDC", "ETHUSDC", "ZECUSDC", "USDC"], zec: ["ZECUSDC", "USDC"] };
   var NUME = { BTCUSDC: "BTC", ETHUSDC: "ETH", ZECUSDC: "ZEC", USDC: "USDC" };
@@ -138,6 +139,9 @@
       k.appendChild(el("div", "banca-valoare", nr(b.valoare, 2) + " USDC"));
       k.appendChild(el("div", "banca-dd", "cea mai mare scădere: " + nr(b.scadere_max * 100, 1) + "%"
                                          + " · de la " + cand(b.pornita)));
+      if (b.dobanda !== null && b.dobanda !== undefined) {
+        k.appendChild(el("div", "banca-dd", "dobândă pe USDC până acum: " + nr(b.dobanda, 2) + " USDC"));
+      }
       if (b.ponderi) {
         var p = el("div", "ponderi");
         MONEDE_GRUP[grup].forEach(function (s) {

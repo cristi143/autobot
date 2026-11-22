@@ -6,7 +6,8 @@
  *          starea motorului
  *
  * Două grupuri de bănci: „cos” (A, B, C — BTC+ETH+ZEC, docs/plan-bot.md) și
- * „zec” (D, E, F — doar ZEC, docs/plan-bot-zec.md). Excepții au B și F.
+ * „zec” (D, E, F, G — doar ZEC, docs/plan-bot-zec.md). Excepții au B și F.
+ * G are și dobândă pe USDC; `dobanda` = cât a adus până acum.
  *
  * Nu există nicio scriere: botul nu primește ordine de la pagină, altfel n-ar
  * mai fi testul unei reguli fixe (docs/plan-bot.md §7). Tot ce se schimbă,
@@ -94,9 +95,17 @@ foreach ($pdo->query("SELECT * FROM b_banci ORDER BY banca") as $b) {
         $parti[$m] = ($det[$m] ?? 0) * ($inchidere[$m] ?? 0);
     }
     $total = array_sum($parti);
+    // Dobânda nu are tabel al ei: e ce a crescut USDC-ul peste ce explică tranzacțiile.
+    // USDC = inițial − Σ(cantitate × preț + comision) + dobândă
+    $dobanda = null;
+    if ($id === 'G') {
+        $st = $pdo->prepare("SELECT COALESCE(SUM(cantitate * pret + comision), 0) FROM b_tranzactii WHERE banca = ?");
+        $st->execute([$id]);
+        $dobanda = $usdc - (float)$b['capital_initial'] + (float)$st->fetchColumn();
+    }
     $banci[] = [
         'banca'      => $id,
-        'grup'       => in_array($id, ['D', 'E', 'F'], true) ? 'zec' : 'cos',
+        'grup'       => in_array($id, ['D', 'E', 'F', 'G'], true) ? 'zec' : 'cos',
         'initial'    => (float)$b['capital_initial'],
         'pornita'    => (int)$b['pornita_la'],
         'valoare'    => $valoare,
@@ -106,6 +115,7 @@ foreach ($pdo->query("SELECT * FROM b_banci ORDER BY banca") as $b) {
         'usdc'       => $usdc,
         'detineri'   => $det,
         'ponderi'    => $total > 0 ? array_map(fn($x) => $x / $total, $parti) : null,
+        'dobanda'    => $dobanda,
     ];
 }
 

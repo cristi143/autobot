@@ -1,6 +1,6 @@
 <?php
 /**
- * Probele băncilor pe ZEC (D, E, F). Fără bază de date, fără rețea:
+ * Probele băncilor pe ZEC (D, E, F, G). Fără bază de date, fără rețea:
  *
  *     php motor/probe/zec-matematica.php
  *
@@ -99,6 +99,40 @@ verifica('… cantitatea socotită la prețul de evaluare: 5 ZEC', $t[0]['cantit
 verifica('vinde la bid (124)', $t[0]['pret'], 124.0);
 try { z_pasOra('A', z_stareNoua(1000), 1, false, pret(100), C); verifica('bancă necunoscută -> refuz', false, true); }
 catch (InvalidArgumentException $e) { verifica('bancă necunoscută -> refuz', true, true); }
+
+echo "\n=== 7. banca G: 70% ZEC ===\n";
+[$g, $t] = z_pasOra('G', z_stareNoua(1000), 10, false, pret(100), C);
+verifica('G: 7 ZEC (700 USDC la 100)', $g['q'], 7.0);
+verifica('G: USDC = 1000 − 700 − 0,525 comision', $g['usdc'], 299.475);
+$sG = ['usdc' => 300.0, 'q' => 7.0, 'exc' => ['expira' => null, 'activa' => false]];
+// la 110: ZEC 770, capital 1070, țintă 749, abatere 21 < 53,5 -> nimic
+[$s2, $t] = z_pasOra('G', $sG, 11, false, pret(110), C);
+verifica('G: abatere 21 din 1070 -> nimic', count($t), 0);
+// la 130: ZEC 910, capital 1210, țintă 847, abatere 63 > 60,5 -> vinde 63/130 ZEC
+[$s2, $t] = z_pasOra('G', $sG, 11, false, pret(130), C);
+verifica('G: abatere 63 din 1210 -> vinde 63/130 ZEC', $t[0]['cantitate'], -63 / 130);
+[$s2, $t] = z_pasOra('G', $sG, 11, true, pret(100), C);
+verifica('G cu semnal: nimic, nicio excepție', count($t) === 0 && $s2['exc']['activa'] === false, true);
+
+echo "\n=== 8. dobânda (doar G) ===\n";
+[$s2, $d] = z_dobanda('G', ['usdc' => 1000.0, 'q' => 0.0, 'exc' => []], Z_ORE_AN);
+verifica('un an pe 1000 USDC -> 30', $d, 30.0, 1e-9);
+verifica('… USDC devine 1030', $s2['usdc'], 1030.0, 1e-9);
+[$a1] = z_dobanda('G', ['usdc' => 1000.0, 'q' => 0.0, 'exc' => []], Z_ORE_AN / 2);
+[$a2] = z_dobanda('G', $a1, Z_ORE_AN / 2);
+verifica('două jumătăți de an = un an (compus)', $a2['usdc'], 1030.0, 1e-9);
+$x = ['usdc' => 1000.0, 'q' => 0.0, 'exc' => []];
+for ($i = 0; $i < 24; $i++) { [$x] = z_dobanda('G', $x, 1); }
+[$y] = z_dobanda('G', ['usdc' => 1000.0, 'q' => 0.0, 'exc' => []], 24);
+verifica('24 de ore una câte una = 24 de ore deodată', $x['usdc'], $y['usdc'], 1e-9);
+[$s2, $d] = z_dobanda('G', ['usdc' => 0.0, 'q' => 7.0, 'exc' => []], 100);
+verifica('fără USDC: nicio dobândă', $d, 0.0);
+[$s2, $d] = z_dobanda('G', ['usdc' => 500.0, 'q' => 0.0, 'exc' => []], 0);
+verifica('zero ore: nicio dobândă', $d, 0.0);
+foreach (['D', 'E', 'F'] as $b) {
+    [$s2, $d] = z_dobanda($b, ['usdc' => 500.0, 'q' => 0.0, 'exc' => []], 1000);
+    verifica("banca $b: nicio dobândă", $d === 0.0 && $s2['usdc'] === 500.0, true);
+}
 
 printf("\n%d probe: %d trecute, %d picate\n", $treceri + $caderi, $treceri, $caderi);
 exit($caderi === 0 ? 0 : 1);

@@ -248,21 +248,45 @@ function b_pornestePasiv(float $usdc, array $pret, float $comision, bool $farLev
     return [$s, $tranz];
 }
 
-/* ==================== băncile pe o singură monedă (D, E, F) ==============
+/* ==================== băncile pe o singură monedă (D, E, F, G) ===========
  *
- * Sursa de adevăr: ../docs/plan-bot-zec.md. Reproduc simularea din 15.11.2026
- * (cercetare/zec_singur.py). Stau SEPARAT de b_pasOra, intenționat: băncile
- * A, B, C sunt un test preînregistrat în curs, iar regulile lor nu se ating.
- * Semnalul e același (b_evalueaza); diferă doar coșul și ponderile.
+ * Sursa de adevăr: ../docs/plan-bot-zec.md. D, E, F reproduc simularea din
+ * 15.11.2026 (cercetare/zec_singur.py). Stau SEPARAT de b_pasOra, intenționat:
+ * băncile A, B, C sunt un test preînregistrat în curs, iar regulile lor nu se
+ * ating. Semnalul e același (b_evalueaza); diferă doar coșul și ponderile.
+ *
+ * G (adăugată 22.11.2026) e varianta mai agresivă: 70% ZEC, plus dobândă pe
+ * USDC-ul nefolosit, cum ar da un produs de economisire flexibil. Dobânda nu
+ * schimbă z_pasOra: se adaugă separat, cu z_dobanda, înaintea orei.
  */
 
 const Z_MONEDA = 'ZECUSDC';
-/** Ponderea de bază în ZEC și, unde există, ponderea din timpul excepției. */
+const Z_ORE_AN = 8766;   // 365,25 zile
+/**
+ * Ponderea de bază în ZEC, ponderea din timpul excepției (unde există) și
+ * dobânda anuală pe USDC (unde există).
+ */
 const Z_BANCI = [
-    'D' => ['baza' => 0.50, 'exc' => null],
-    'E' => ['baza' => 0.30, 'exc' => null],
-    'F' => ['baza' => 0.30, 'exc' => 0.55],
+    'D' => ['baza' => 0.50, 'exc' => null, 'dobanda' => null],
+    'E' => ['baza' => 0.30, 'exc' => null, 'dobanda' => null],
+    'F' => ['baza' => 0.30, 'exc' => 0.55, 'dobanda' => null],
+    'G' => ['baza' => 0.70, 'exc' => null, 'dobanda' => 0.03],
 ];
+
+/**
+ * Dobânda pe USDC pentru $ore ore scurse (inclusiv orele pierdute de cron: un
+ * depozit real câștigă și când motorul nu rulează). Compusă orar, doar pe sold
+ * pozitiv. Întoarce [starea nouă, dobânda adăugată]. La băncile fără dobândă
+ * nu schimbă nimic.
+ */
+function z_dobanda(string $banca, array $s, int $ore): array {
+    if (!isset(Z_BANCI[$banca])) { throw new InvalidArgumentException("z_dobanda: bancă necunoscută $banca"); }
+    $r = Z_BANCI[$banca]['dobanda'];
+    if ($r === null || $ore <= 0 || $s['usdc'] <= 0) { return [$s, 0.0]; }
+    $d = $s['usdc'] * ((1 + $r) ** ($ore / Z_ORE_AN) - 1);
+    $s['usdc'] += $d;
+    return [$s, $d];
+}
 
 /** Starea: ['usdc' => float, 'q' => float (ZEC), 'exc' => ['expira' => ?int ora, 'activa' => bool]] */
 function z_stareNoua(float $usdc): array {
@@ -274,7 +298,7 @@ function z_valoare(array $s, float $pret): float {
 }
 
 /**
- * O oră din viața unei bănci D, E sau F.
+ * O oră din viața unei bănci D, E, F sau G (dobânda lui G se adaugă înainte, cu z_dobanda).
  *
  *  $ora     ora unix judecată
  *  $semnal  semnalul de panică al orei pe ZEC (doar F îl folosește)

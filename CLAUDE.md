@@ -28,6 +28,9 @@ D 50/50 · E 30/70 · F 30/70 + excepție la 55%. Reguli în `z_pasOra` (acelaș
 fișier, funcție separată), probe `motor/probe/zec-matematica.php` (33) și
 `zec-echivalenta.php`, migrație `2026-11-15-banci-zec.sql` (coloana `banca` în
 `b_exceptii`). Pornesc singure la prima oră de după migrație + deploy.
+**Din 22.11.2026: banca G** (`plan-bot-zec.md` §6) — 70% ZEC + 3%/an dobândă pe
+USDC (`z_dobanda`, chemată înaintea lui `z_pasOra`). Fără migrație. Se compară cu
+D din ora pornirii lui G. Probele ZEC: 47.
 Testate și picate pe ZEC și BTC, de nereluat: banda dinamică, semnalul altei
 monede, filtrul de volum, Fear & Greed. Excepția trece doar pe ZEC.
 Tot de nereluat: execuția cu ordine limită pentru F (16.11.2026) — economie
