@@ -7,13 +7,13 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/bot.css">
+<link rel="stylesheet" href="/lucru.css">
 </head>
 <body>
 
 <header class="bara">
   <div class="identitate">
     <span class="marca">Autobot</span>
-    <span class="titlu">Bot automat · bani fictivi</span>
     <span class="eticheta doar-banci">BTC · ETH · ZEC</span>
     <span class="eticheta doar-banci">1h</span>
   </div>
@@ -30,23 +30,94 @@
 
 <div class="banda" id="banda" hidden></div>
 
-<!-- Tabul 1: versiunea nouă, la care lucrăm. Deocamdată doar prețul ZEC. -->
+<!-- Tabul 1: versiunea nouă, la care lucrăm. Banca manuală: cumperi și vinzi ZEC de mână. -->
 <div class="panou" id="tab-lucru" role="tabpanel" aria-labelledby="buton-lucru">
-  <main class="corp">
-    <section>
-      <div class="pret-cutie">
-        <div class="pret-cap">
-          <span class="pret-moneda">ZEC / USDC</span>
-          <span class="mic" id="pret-cand">—</span>
+  <main class="corp lucru">
+
+    <p class="m-eroare-generala" id="m-eroare" hidden></p>
+
+    <div class="m-grila">
+
+      <!-- Banca -->
+      <section class="m-card m-sumar" aria-label="Banca manuală">
+        <div class="m-card-cap">
+          <span class="m-titlu">Banca manuală</span>
+          <span class="m-pastila">ZEC / USDC</span>
         </div>
-        <div class="pret-valoare" id="pret-zec">—</div>
-        <div class="pret-detalii">
-          <span id="pret-24h">—</span>
-          <span class="mic" id="pret-interval"></span>
+        <div class="m-eticheta">Valoare totală</div>
+        <div class="m-total"><span id="m-total">—</span> <span class="m-unitate">USDC</span></div>
+        <div class="m-pnl" id="m-pnl">—</div>
+
+        <div class="m-alocare" aria-hidden="true">
+          <span class="m-alocare-zec" id="m-alocare-zec" style="width:0%"></span>
         </div>
+        <div class="m-alocare-legenda">
+          <span><i class="m-punct zec"></i>ZEC <b id="m-pondere-zec">0%</b></span>
+          <span><i class="m-punct usdc"></i>USDC <b id="m-pondere-usdc">100%</b></span>
+        </div>
+
+        <dl class="m-cifre">
+          <div><dt>USDC disponibil</dt><dd id="m-usdc">—</dd></div>
+          <div><dt>ZEC deținut</dt><dd id="m-zec">—</dd><dd class="m-sub" id="m-zec-val"></dd></div>
+          <div><dt>Preț mediu de intrare</dt><dd id="m-mediu">—</dd></div>
+          <div><dt>Poziția deschisă</dt><dd id="m-poz">—</dd><dd class="m-sub" id="m-poz-proc"></dd></div>
+        </dl>
+        <p class="m-nota" id="m-nota"></p>
+      </section>
+
+      <!-- Ordinul -->
+      <section class="m-card m-ordin" aria-label="Ordin">
+        <div class="m-comutator" role="tablist" aria-label="Cumpără sau vinde">
+          <button type="button" role="tab" id="m-buy" class="activ" aria-selected="true">Cumpără</button>
+          <button type="button" role="tab" id="m-sell" aria-selected="false">Vinde</button>
+        </div>
+
+        <div class="m-pret-rand">
+          <span class="m-eticheta" id="m-pret-eticheta">Preț de cumpărare (ask)</span>
+          <span class="m-pret"><i class="m-viu" id="m-viu"></i><span id="m-pret">—</span></span>
+        </div>
+
+        <label class="m-eticheta" for="m-suma">Sumă</label>
+        <div class="m-camp">
+          <input id="m-suma" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+          <span class="m-camp-unitate">USDC</span>
+        </div>
+
+        <div class="m-procente" id="m-procente">
+          <button type="button" data-p="25">25%</button>
+          <button type="button" data-p="50">50%</button>
+          <button type="button" data-p="75">75%</button>
+          <button type="button" data-p="100">100%</button>
+        </div>
+
+        <dl class="m-estimare">
+          <div><dt id="m-disp-eticheta">Disponibil</dt><dd id="m-disp">—</dd></div>
+          <div><dt id="m-primesti-eticheta">Primești ≈</dt><dd id="m-primesti">—</dd></div>
+          <div><dt>Comision (<span id="m-comision-proc">0,075</span>%) ≈</dt><dd id="m-comision">—</dd></div>
+        </dl>
+
+        <button type="button" class="m-executa buy" id="m-executa" disabled>Cumpără ZEC</button>
+        <p class="m-mesaj" id="m-mesaj" role="status" hidden></p>
+      </section>
+    </div>
+
+    <!-- Istoricul -->
+    <section class="m-card m-istoric" aria-label="Tranzacțiile">
+      <div class="m-card-cap">
+        <span class="m-titlu">Tranzacții</span>
+        <span class="m-sub" id="m-realizat"></span>
       </div>
-      <p class="mic" id="pret-eroare" hidden></p>
+      <div class="m-tabel-invelis">
+        <table class="m-tabel">
+          <thead>
+            <tr><th>Când</th><th>Tip</th><th class="nr">Cantitate</th><th class="nr">Preț</th>
+                <th class="nr">Valoare</th><th class="nr">Comision</th><th class="nr">Rezultat</th></tr>
+          </thead>
+          <tbody id="m-tranzactii"><tr><td colspan="7" class="m-gol">Nicio tranzacție încă.</td></tr></tbody>
+        </table>
+      </div>
     </section>
+
   </main>
 </div>
 

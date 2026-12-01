@@ -14,7 +14,7 @@ se citesc rezultatele — și **`docs/plan-bot-zec.md`** pentru băncile D, E, F
 
 | Piesă | Unde |
 |---|---|
-| Pagina (doar citire) | `public/index.html` · `bot.js` · `bot.css` · `lucru.js` |
+| Pagina | `public/index.html` · `bot.js` · `bot.css` · `lucru.js` · `lucru.css` |
 | API (doar GET) | `public/api/bot.php` · `_comun.php` |
 | Motor | `motor/bot.php`, cron **orar, la minutul 2** |
 | **Reguli pure** | `motor/bot-reguli.php` |
@@ -42,9 +42,17 @@ Configurarea (parola bazei): `/home/marcelpa/autobot-config.php`, în afara zone
 publice, niciodată în git.
 
 **Din 01.12.2026 pagina are două taburi:** „Lucru” (primul, implicit) e versiunea
-nouă, la care lucrăm — deocamdată doar prețul ZEC, citit de browser direct de la
-Binance (`lucru.js`). „Băncile actuale” (`#bancile`) e pagina de dinainte, neschimbată;
-băncile A–G continuă să ruleze. Versiunea nouă nu atinge băncile existente.
+nouă, la care lucrăm; „Băncile actuale” (`#bancile`) e pagina de dinainte,
+neschimbată — băncile A–G continuă să ruleze.
+
+**Tabul „Lucru” = banca manuală** (01.12.2026): 1000 USDC fictivi, ZEC cumpărat și
+vândut de mână (sumă, sau 25/50/75/100%). Tabele `m_banci`, `m_tranzactii`
+(migrația `2026-12-01-banca-manuala.sql`); API `public/api/manual.php` (GET stare,
+POST ordin — singurul loc din site care scrie), calcule pure în
+`public/api/_manual-calcul.php`, probă `motor/probe/manual-matematica.php` (38).
+Prețul de execuție îl ia serverul de la Binance (ask la cumpărare, bid la vânzare,
+0,075% pe parte); cel din pagină e doar pentru estimare. POST-ul cere antetul
+`X-Autobot-Ordin: 1` (contra formularelor de pe alte site-uri). Nu atinge `b_*`.
 
 ## ⛔ Ce NU se face aici
 

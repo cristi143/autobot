@@ -1,0 +1,166 @@
+/* Tabul „Lucru" — banca manuală. Folosește paleta din bot.css. */
+
+.lucru {
+  --m-raza: 14px;
+  --m-umbra: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 16px rgba(16, 24, 40, 0.05);
+  --m-sus-fundal: color-mix(in srgb, var(--sus) 12%, transparent);
+  --m-jos-fundal: color-mix(in srgb, var(--jos) 12%, transparent);
+  max-width: 1040px;
+  padding-top: 1.5rem;
+}
+@media (prefers-color-scheme: dark) {
+  .lucru { --m-umbra: 0 1px 2px rgba(0, 0, 0, 0.3); }
+}
+.lucru section { margin-top: 0; }
+
+.m-grila {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 1rem; align-items: start;
+}
+
+.m-card {
+  background: var(--cutie); border: 1px solid var(--line); border-radius: var(--m-raza);
+  box-shadow: var(--m-umbra); padding: 1.35rem 1.4rem;
+}
+.m-card-cap {
+  display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
+  margin-bottom: 1.1rem;
+}
+.m-titlu { font-weight: 650; font-size: 1rem; letter-spacing: -0.01em; }
+.m-pastila {
+  font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em; color: var(--muted);
+  padding: 0.2rem 0.6rem; border-radius: 999px; background: var(--umplere);
+}
+.m-eticheta { display: block; font-size: 0.78rem; color: var(--muted); font-weight: 500; }
+.m-sub { color: var(--muted); font-size: 0.78rem; font-weight: 400; }
+
+.m-eroare-generala {
+  margin: 0 0 1rem; padding: 0.75rem 1rem; border-radius: 10px;
+  background: var(--m-jos-fundal); color: var(--jos); font-size: 0.88rem;
+}
+
+/* ---------------------------------------------------------------- sumarul */
+
+.m-total {
+  font-size: 2.35rem; font-weight: 650; letter-spacing: -0.03em; line-height: 1.15;
+  font-variant-numeric: tabular-nums; margin-top: 0.15rem;
+}
+.m-unitate { font-size: 1rem; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.m-pnl { font-variant-numeric: tabular-nums; font-size: 0.9rem; font-weight: 550; margin-top: 0.2rem; }
+.m-pnl .m-sub { margin-left: 0.35rem; }
+
+.m-alocare {
+  margin-top: 1.25rem; height: 8px; border-radius: 999px; background: var(--umplere); overflow: hidden;
+}
+.m-alocare-zec { display: block; height: 100%; background: var(--sus); border-radius: 999px; transition: width 0.4s ease; }
+.m-alocare-legenda {
+  display: flex; gap: 1.1rem; margin-top: 0.5rem; font-size: 0.78rem; color: var(--muted);
+}
+.m-alocare-legenda b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.m-punct { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 0.35rem; }
+.m-punct.zec { background: var(--sus); }
+.m-punct.usdc { background: var(--umplere); box-shadow: inset 0 0 0 1px var(--line); }
+
+.m-cifre {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 1.25rem 0 0;
+  background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+}
+.m-cifre > div { background: var(--cutie); padding: 0.75rem 0.9rem; }
+.m-cifre dt { font-size: 0.74rem; color: var(--muted); }
+.m-cifre dd { margin: 0.15rem 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.m-cifre dd.m-sub { margin-top: 0; font-weight: 500; }
+.m-nota { margin: 0.9rem 0 0; font-size: 0.75rem; color: var(--muted); }
+
+/* ---------------------------------------------------------------- ordinul */
+
+.m-comutator {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px;
+  background: var(--umplere); border-radius: 11px; margin-bottom: 1.2rem;
+}
+.m-comutator button {
+  font: inherit; font-weight: 600; font-size: 0.92rem; border: 0; border-radius: 8px;
+  padding: 0.55rem; background: transparent; color: var(--muted); cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.m-comutator button:hover { color: var(--text); }
+#m-buy.activ  { background: var(--sus); color: #fff; }
+#m-sell.activ { background: var(--jos); color: #fff; }
+
+.m-pret-rand { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1rem; }
+.m-pret { font-weight: 650; font-size: 1.05rem; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 0.45rem; }
+.m-viu { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.m-viu.pornit { background: var(--sus); animation: m-puls 2s ease-out infinite; }
+@keyframes m-puls {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sus) 55%, transparent); }
+  100% { box-shadow: 0 0 0 7px transparent; }
+}
+
+.m-camp {
+  display: flex; align-items: center; margin-top: 0.35rem;
+  border: 1px solid var(--line); border-radius: 11px; background: var(--bg);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.m-camp:focus-within { border-color: var(--muted); box-shadow: 0 0 0 3px var(--umplere); }
+.m-camp.gresit { border-color: var(--jos); box-shadow: 0 0 0 3px var(--m-jos-fundal); }
+.m-camp input {
+  flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text);
+  font: inherit; font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums;
+  padding: 0.65rem 0.9rem;
+}
+.m-camp input::placeholder { color: var(--muted); opacity: 0.5; }
+.m-camp-unitate { padding-right: 0.9rem; color: var(--muted); font-weight: 600; font-size: 0.85rem; }
+
+.m-procente { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-top: 0.7rem; }
+.m-procente button {
+  font: inherit; font-size: 0.85rem; font-weight: 600; padding: 0.45rem 0; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 9px; background: transparent; color: var(--muted);
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.m-procente button:hover:not(:disabled) { color: var(--text); border-color: var(--muted); }
+.m-procente button.activ { color: var(--text); border-color: var(--text); background: var(--umplere); }
+.m-procente button:disabled { opacity: 0.4; cursor: default; }
+
+.m-estimare { margin: 1.1rem 0 1.2rem; display: grid; gap: 0.45rem; }
+.m-estimare > div { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.85rem; }
+.m-estimare dt { color: var(--muted); }
+.m-estimare dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+
+.m-executa {
+  width: 100%; font: inherit; font-size: 1rem; font-weight: 650; color: #fff; cursor: pointer;
+  border: 0; border-radius: 11px; padding: 0.85rem; transition: filter 0.15s, opacity 0.15s, transform 0.05s;
+}
+.m-executa.buy  { background: var(--sus); }
+.m-executa.sell { background: var(--jos); }
+.m-executa:hover:not(:disabled) { filter: brightness(1.07); }
+.m-executa:active:not(:disabled) { transform: translateY(1px); }
+.m-executa:disabled { opacity: 0.4; cursor: default; }
+.m-executa.lucreaza { opacity: 0.7; cursor: progress; }
+
+.m-mesaj { margin: 0.8rem 0 0; font-size: 0.84rem; padding: 0.6rem 0.8rem; border-radius: 9px; }
+.m-mesaj.bine { background: var(--m-sus-fundal); color: var(--sus); }
+.m-mesaj.rau  { background: var(--m-jos-fundal); color: var(--jos); }
+
+/* ---------------------------------------------------------------- istoricul */
+
+.lucru .m-istoric { margin-top: 1rem; }
+.m-istoric .m-card-cap { margin-bottom: 0.6rem; }
+.m-tabel-invelis { overflow-x: auto; margin: 0 -0.4rem; }
+.m-tabel { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.m-tabel th, .m-tabel td { padding: 0.6rem 0.4rem; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.m-tabel th { color: var(--muted); font-weight: 500; font-size: 0.75rem; }
+.m-tabel tr:last-child td { border-bottom: 0; }
+.m-tabel .nr { text-align: right; font-variant-numeric: tabular-nums; }
+.m-tabel .cand { color: var(--muted); font-variant-numeric: tabular-nums; }
+.m-gol { text-align: center !important; color: var(--muted); padding: 1.4rem !important; }
+.m-tip {
+  display: inline-block; font-size: 0.72rem; font-weight: 650; padding: 0.15rem 0.55rem; border-radius: 999px;
+}
+.m-tip.buy  { color: var(--sus); background: var(--m-sus-fundal); }
+.m-tip.sell { color: var(--jos); background: var(--m-jos-fundal); }
+
+@media (max-width: 820px) {
+  .m-grila { grid-template-columns: minmax(0, 1fr); }
+  .m-ordin { order: -1; }          /* pe telefon, ordinul întâi */
+  .m-total { font-size: 2rem; }
+  .m-card { padding: 1.1rem 1.1rem; }
+}

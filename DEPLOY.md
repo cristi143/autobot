@@ -129,6 +129,7 @@ autobot/
 ├── baza-de-date/
 │   ├── migratii/2026-11-12-bot.sql       cele 8 tabele b_*
 │   ├── migratii/2026-11-15-banci-zec.sql coloana `banca` în b_exceptii (pentru D, E, F)
+│   ├── migratii/2026-12-01-banca-manuala.sql m_banci + m_tranzactii (tabul „Lucru”)
 │   ├── migratii/2026-09-19-unealta.sql   tabelele u_* (unealta retrasă, rămân în bază)
 │   ├── config.exemplu.php
 │   └── README.md            cum se pregătește baza
@@ -138,8 +139,8 @@ autobot/
 │   ├── bot-reguli.php       regulile: funcții pure (b_* pentru A, B, C · z_* pentru D, E, F)
 │   └── probe/               bot-matematica.php · bot-echivalenta.php · zec-matematica.php · zec-echivalenta.php
 └── public/              → document root
-    ├── index.html · bot.js · bot.css · lucru.js (taburile + tabul „Lucru”)
-    ├── api/             _comun.php · bot.php (doar citire)
+    ├── index.html · bot.js · bot.css · lucru.js · lucru.css (taburile + banca manuală)
+    ├── api/             _comun.php · bot.php (doar citire) · manual.php + _manual-calcul.php (banca manuală)
     └── favicon.svg, robots.txt, .htaccess
 ```
 

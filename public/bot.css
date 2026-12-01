@@ -77,18 +77,6 @@ body {
 /* Etichetele și ora din bară țin de bănci; pe tabul de lucru nu spun nimic. */
 body.pe-lucru .doar-banci { display: none; }
 
-/* ---------------------------------------------------------------- prețul ZEC */
-
-.pret-cutie {
-  max-width: 22rem; background: var(--cutie); border: 1px solid var(--line);
-  border-radius: 10px; padding: 1rem 1.2rem;
-}
-.pret-cap { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
-.pret-moneda { font-weight: 700; }
-.pret-valoare { font-size: 2.2rem; font-weight: 600; font-variant-numeric: tabular-nums; margin: 0.2rem 0; }
-.pret-detalii { display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; align-items: baseline;
-                font-variant-numeric: tabular-nums; font-size: 0.9rem; }
-
 .banda {
   padding: 0.6rem 1.25rem; background: var(--atentie-fundal); color: var(--atentie);
   border-bottom: 1px solid var(--line); font-size: 0.9rem;
