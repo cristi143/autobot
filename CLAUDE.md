@@ -14,7 +14,7 @@ se citesc rezultatele — și **`docs/plan-bot-zec.md`** pentru băncile D, E, F
 
 | Piesă | Unde |
 |---|---|
-| Pagina (doar citire) | `public/index.html` · `bot.js` · `bot.css` |
+| Pagina (doar citire) | `public/index.html` · `bot.js` · `bot.css` · `lucru.js` |
 | API (doar GET) | `public/api/bot.php` · `_comun.php` |
 | Motor | `motor/bot.php`, cron **orar, la minutul 2** |
 | **Reguli pure** | `motor/bot-reguli.php` |
@@ -40,6 +40,11 @@ TP și SL în ATR) — frecvențe 47–52,5%, mult sub pragul de cost.
 
 Configurarea (parola bazei): `/home/marcelpa/autobot-config.php`, în afara zonei
 publice, niciodată în git.
+
+**Din 01.12.2026 pagina are două taburi:** „Lucru” (primul, implicit) e versiunea
+nouă, la care lucrăm — deocamdată doar prețul ZEC, citit de browser direct de la
+Binance (`lucru.js`). „Băncile actuale” (`#bancile`) e pagina de dinainte, neschimbată;
+băncile A–G continuă să ruleze. Versiunea nouă nu atinge băncile existente.
 
 ## ⛔ Ce NU se face aici
 

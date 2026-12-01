@@ -14,17 +14,44 @@
   <div class="identitate">
     <span class="marca">Autobot</span>
     <span class="titlu">Bot automat · bani fictivi</span>
-    <span class="eticheta">BTC · ETH · ZEC</span>
-    <span class="eticheta">1h</span>
+    <span class="eticheta doar-banci">BTC · ETH · ZEC</span>
+    <span class="eticheta doar-banci">1h</span>
   </div>
-  <div class="ora-zona">
+  <div class="ora-zona doar-banci">
     <span class="mic">ultima oră judecată</span>
     <span class="ora" id="ultima-ora">—</span>
   </div>
 </header>
 
+<nav class="taburi" role="tablist">
+  <button type="button" role="tab" id="buton-lucru" aria-controls="tab-lucru" aria-selected="true">Lucru</button>
+  <button type="button" role="tab" id="buton-banci" aria-controls="tab-banci" aria-selected="false">Băncile actuale</button>
+</nav>
+
 <div class="banda" id="banda" hidden></div>
 
+<!-- Tabul 1: versiunea nouă, la care lucrăm. Deocamdată doar prețul ZEC. -->
+<div class="panou" id="tab-lucru" role="tabpanel" aria-labelledby="buton-lucru">
+  <main class="corp">
+    <section>
+      <div class="pret-cutie">
+        <div class="pret-cap">
+          <span class="pret-moneda">ZEC / USDC</span>
+          <span class="mic" id="pret-cand">—</span>
+        </div>
+        <div class="pret-valoare" id="pret-zec">—</div>
+        <div class="pret-detalii">
+          <span id="pret-24h">—</span>
+          <span class="mic" id="pret-interval"></span>
+        </div>
+      </div>
+      <p class="mic" id="pret-eroare" hidden></p>
+    </section>
+  </main>
+</div>
+
+<!-- Tabul 2: băncile A–G, neschimbate. Motorul rulează la fel, oricare tab e deschis. -->
+<div class="panou" id="tab-banci" role="tabpanel" aria-labelledby="buton-banci" hidden>
 <main class="corp">
 
   <section>
@@ -109,7 +136,9 @@
   </p>
   <p class="mic" id="motor-linie">—</p>
 </footer>
+</div>
 
 <script src="/bot.js"></script>
+<script src="/lucru.js"></script>
 </body>
 </html>

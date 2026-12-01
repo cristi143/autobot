@@ -138,7 +138,7 @@ autobot/
 │   ├── bot-reguli.php       regulile: funcții pure (b_* pentru A, B, C · z_* pentru D, E, F)
 │   └── probe/               bot-matematica.php · bot-echivalenta.php · zec-matematica.php · zec-echivalenta.php
 └── public/              → document root
-    ├── index.html · bot.js · bot.css
+    ├── index.html · bot.js · bot.css · lucru.js (taburile + tabul „Lucru”)
     ├── api/             _comun.php · bot.php (doar citire)
     └── favicon.svg, robots.txt, .htaccess
 ```
