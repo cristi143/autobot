@@ -1,0 +1,160 @@
+<?php
+/**
+ * Executorul băncilor manuale — rulează din cron, la fiecare minut.
+ *
+ * Execută ce au cerut oamenii (Cristi) și Claude din pagină / API:
+ * take profit, stop loss și cumpărarea la preț. Nu ia nicio decizie proprie.
+ *
+ * O RULARE:
+ *   1. pentru fiecare bancă, de la ultimul minut verificat (`verificat_pana`)
+ *   2. aduce lumânările de 1 minut ÎNCHISE ale ZECUSDC de la Binance
+ *   3. le trece prin m_pasMinut (manual-calcul.php), minut cu minut, în ordine
+ *   4. scrie tranzacțiile, ordinele încheiate și soldurile, într-o tranzacție de bază
+ *
+ * Un minut prins între două rulări nu se pierde: se judecă după fapt, pe high/low-ul
+ * lui. Un ordin se judecă doar pe minutele care încep DUPĂ ce a fost pus.
+ *
+ *     /opt/cpanel/ea-php83/root/usr/bin/php /home/marcelpa/autobot-motor/manual.php
+ *
+ * Probă locală: AUTOBOT_CONFIG=... (cu db.dsn sqlite:...) și, opțional,
+ * AUTOBOT_LUMANARI=fisier.json în loc de Binance.
+ */
+
+declare(strict_types=1);
+date_default_timezone_set('UTC');
+require __DIR__ . '/manual-calcul.php';
+
+const MIN_MS   = 60000;
+const SIMBOL   = 'ZECUSDC';
+const MAX_MIN  = 1000;            // maximul Binance pe o cerere; restul la rularea următoare
+
+function spune(string $t): void { if (PHP_SAPI === 'cli') echo $t, "\n"; }
+function dec(float $x, int $z = 10): string { return sprintf("%.{$z}F", $x); }
+function decN(?float $x, int $z = 8): ?string { return $x === null ? null : dec($x, $z); }
+function sus(int $ms): int { return intdiv($ms + MIN_MS - 1, MIN_MS) * MIN_MS; }   // începutul primului minut întreg de după
+
+$caleConfig = getenv('AUTOBOT_CONFIG') ?: '/home/marcelpa/autobot-config.php';
+if (!is_readable($caleConfig)) { fwrite(STDERR, "Configurarea lipsește: $caleConfig\n"); exit(1); }
+$config = require $caleConfig;
+$f = (float)($config['reguli']['comision_o_parte'] ?? 0.075) / 100.0;
+
+$d = $config['db'];
+$pdo = new PDO($d['dsn'] ?? "mysql:host={$d['gazda']};dbname={$d['nume']};charset=utf8mb4",
+               $d['user'] ?? null, $d['parola'] ?? null,
+               [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+$eMysql = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
+if ($eMysql) {
+    $pdo->exec("SET time_zone = '+00:00'");
+    // două rulări suprapuse ar putea executa același minut de două ori
+    if ((int)$pdo->query("SELECT GET_LOCK('autobot_manual', 0)")->fetchColumn() !== 1) { spune('ocupat'); exit(0); }
+}
+
+$acum = (int)(microtime(true) * 1000);
+
+/* ---- lumânările de 1 minut închise, de la cel mai vechi minut neverificat ---- */
+$banci = $pdo->query("SELECT id, verificat_pana FROM m_banci ORDER BY id")->fetchAll();
+if (!$banci) exit(0);
+$ultimInchis = intdiv($acum, MIN_MS) * MIN_MS - MIN_MS;          // deschiderea ultimului minut închis
+$deLa = PHP_INT_MAX;
+foreach ($banci as $b) {
+    $v = $b['verificat_pana'] === null ? $ultimInchis : (int)$b['verificat_pana'];
+    $deLa = min($deLa, $v + MIN_MS);
+}
+
+$lum = [];
+if ($deLa <= $ultimInchis) {
+    if ($fis = getenv('AUTOBOT_LUMANARI')) {
+        $k = json_decode((string)file_get_contents($fis), true);
+    } else {
+        $ch = curl_init('https://api.binance.com/api/v3/klines?symbol=' . SIMBOL . '&interval=1m&startTime=' . $deLa
+                        . '&endTime=' . ($ultimInchis + MIN_MS - 1) . '&limit=' . MAX_MIN);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_SSL_VERIFYPEER => true]);
+        $r = curl_exec($ch); $cod = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+        $k = $cod === 200 ? json_decode((string)$r, true) : null;
+        if (!is_array($k)) { fwrite(STDERR, "Binance: HTTP $cod\n"); exit(1); }
+    }
+    foreach ($k as $x) {
+        $t = (int)$x[0];
+        if ($t < $deLa || $t > $ultimInchis) continue;
+        $lum[] = ['t' => $t, 'o' => (float)$x[1], 'h' => (float)$x[2], 'l' => (float)$x[3]];
+    }
+}
+
+/* ---- fiecare bancă, în tranzacția ei ---- */
+foreach ($banci as $bRand) {
+    $id = (int)$bRand['id'];
+    $pdo->beginTransaction();
+    $st = $pdo->prepare("SELECT * FROM m_banci WHERE id = ?" . ($eMysql ? ' FOR UPDATE' : ''));
+    $st->execute([$id]);
+    $b = $st->fetch();
+    // o bancă nouă începe de acum, nu din trecut
+    $verificat = $b['verificat_pana'] === null ? $ultimInchis : (int)$b['verificat_pana'];
+
+    $st = $pdo->prepare("SELECT * FROM m_ordine WHERE banca_id = ? AND stare = 'activ' ORDER BY id LIMIT 1");
+    $st->execute([$id]);
+    $o = $st->fetch() ?: null;
+
+    $s = ['usdc' => (float)$b['usdc'], 'zec' => (float)$b['zec'],
+          'tp' => $b['tp'] === null ? null : (float)$b['tp'], 'sl' => $b['sl'] === null ? null : (float)$b['sl'],
+          'ordin' => $o ? ['tip' => $o['tip'], 'pret' => (float)$o['pret'], 'mod' => $o['mod_suma'],
+                           'valoare' => (float)$o['valoare'], 'tp' => $o['tp'] === null ? null : (float)$o['tp'],
+                           'sl' => $o['sl'] === null ? null : (float)$o['sl']] : null];
+    $tpslDeLa = $b['tpsl_de_la'] === null ? 0 : sus((int)$b['tpsl_de_la']);
+    $ordinDeLa = $o ? sus((int)$o['creat_la']) : 0;
+    $schimbat = false; $ultim = $verificat;
+
+    foreach ($lum as $m) {
+        if ($m['t'] <= $verificat) continue;
+        $ultim = $m['t'];
+        // ce e pus după începutul minutului nu se judecă pe minutul ăsta
+        $intrare = $s;
+        if ($m['t'] < $tpslDeLa)  { $intrare['tp'] = null; $intrare['sl'] = null; }
+        if ($m['t'] < $ordinDeLa) { $intrare['ordin'] = null; }
+        $r = m_pasMinut($intrare, $m, $f);
+        if (!$r['evenimente']) continue;
+        $n = $r['stare'];
+        if ($m['t'] < $tpslDeLa)  { $n['tp'] = $s['tp']; $n['sl'] = $s['sl']; }
+        if ($m['t'] < $ordinDeLa) { $n['ordin'] = $s['ordin']; }
+        $s = $n; $schimbat = true;
+        $moment = $m['t'] + MIN_MS - 1;                                  // sfârșitul minutului
+
+        foreach ($r['evenimente'] as $e) {
+            if ($e['fel'] === 'anulat') {
+                $pdo->prepare("UPDATE m_ordine SET stare = 'anulat', incheiat_la = ?, motiv = ? WHERE id = ?")
+                    ->execute([$moment, 'la declanșare: ' . $e['motiv'], $o['id']]);
+                spune("banca $id: ordin {$o['id']} anulat ({$e['motiv']})");
+                continue;
+            }
+            $x = $e['ordin'];
+            $sursa = $e['fel'] === 'cumparare' ? 'ordin' : $e['fel'];
+            $cerere = $e['fel'] === 'cumparare'
+                ? ($o['tip'] === 'limita' ? 'Limită ' : 'Stop ') . m_nr((float)$o['pret']) . ' · ' . $x['cerere']
+                : strtoupper($e['fel']) . ' ' . m_nr((float)$e['prag']);
+            $pdo->prepare("INSERT INTO m_tranzactii
+                (banca_id, moment, parte, sursa, cantitate, pret, valoare, comision, usdc_dupa, zec_dupa, bid, ask, cerere, nota)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                ->execute([$id, $moment, $x['parte'], $sursa, dec($x['cantitate']), dec($x['pret'], 8), dec($x['valoare']),
+                           dec($x['comision']), dec($x['usdc']), dec($x['zec']), dec($x['pret'], 8), dec($x['pret'], 8),
+                           $cerere, $e['fel'] === 'cumparare' ? $o['nota'] : null]);
+            if ($e['fel'] === 'cumparare') {
+                $pdo->prepare("UPDATE m_ordine SET stare = 'executat', incheiat_la = ?, tranzactie_id = ? WHERE id = ?")
+                    ->execute([$moment, (int)$pdo->lastInsertId(), $o['id']]);
+                if ($s['tp'] !== null || $s['sl'] !== null) $tpslDeLa = $m['t'] + MIN_MS;   // din minutul următor
+                $o = null; $ordinDeLa = 0;
+            }
+            spune("banca $id: {$e['fel']} " . number_format($x['cantitate'], 4) . " ZEC la {$x['pret']}");
+        }
+    }
+
+    $sql = "UPDATE m_banci SET verificat_pana = ?";
+    $par = [$ultim];
+    if ($schimbat) {
+        $sql .= ", usdc = ?, zec = ?, tp = ?, sl = ?, tpsl_de_la = ?, actualizat_la = ?";
+        array_push($par, dec($s['usdc']), dec($s['zec']), decN($s['tp']), decN($s['sl']),
+                   $s['tp'] === null && $s['sl'] === null ? null : max((int)($b['tpsl_de_la'] ?? 0), $tpslDeLa), $acum);
+    }
+    $par[] = $id;
+    $pdo->prepare("$sql WHERE id = ?")->execute($par);
+    $pdo->commit();
+}
+spune('gata: ' . count($lum) . ' minute');

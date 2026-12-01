@@ -51,12 +51,21 @@ un fetch reușit.
 **Ocolirea, deja făcută:** un Cron Job la 5 minute care rulează ce refuză butonul.
 Deploy-ul rămâne manual; cronul aduce doar codul.
 
-### Cele două cronuri
+### Cele trei cronuri
 
 | Cron | Ce face | Cât de des | Setarea în cPanel |
 |---|---|---|---|
 | `bot.php` | motorul botului | o dată pe oră, la minutul 2 | Minute `2`, restul `*` |
+| `manual.php` | executorul băncilor manuale (TP, SL, cumpărare la preț) | la fiecare minut | toate `*` |
 | `git fetch` | aduce codul de pe GitHub | la 5 minute | |
+
+```
+/opt/cpanel/ea-php83/root/usr/bin/php /home/marcelpa/autobot-motor/manual.php >/dev/null 2>&1
+```
+
+Executorul nu pierde minute: dacă n-a rulat o vreme, la pornire judecă după fapt
+minutele sărite (până la 1000 pe rulare). Pagina avertizează dacă n-a mai verificat
+piața de peste 4 minute cât timp are ceva de păzit.
 
 ```
 /opt/cpanel/ea-php83/root/usr/bin/php /home/marcelpa/autobot-motor/bot.php >/dev/null 2>&1
@@ -129,7 +138,8 @@ autobot/
 ├── baza-de-date/
 │   ├── migratii/2026-11-12-bot.sql       cele 8 tabele b_*
 │   ├── migratii/2026-11-15-banci-zec.sql coloana `banca` în b_exceptii (pentru D, E, F)
-│   ├── migratii/2026-12-01-banca-manuala.sql m_banci + m_tranzactii (tabul „Lucru”)
+│   ├── migratii/2026-12-01-banca-manuala.sql m_banci + m_tranzactii
+│   ├── migratii/2026-12-02-doua-banci-tp-sl.sql băncile 2 (Cristi) și 3 (Claude), TP/SL, m_ordine
 │   ├── migratii/2026-09-19-unealta.sql   tabelele u_* (unealta retrasă, rămân în bază)
 │   ├── config.exemplu.php
 │   └── README.md            cum se pregătește baza
@@ -137,10 +147,12 @@ autobot/
 ├── motor/               → /home/marcelpa/autobot-motor/ (ÎN AFARA webului)
 │   ├── bot.php              motorul, din cron o dată pe oră
 │   ├── bot-reguli.php       regulile: funcții pure (b_* pentru A, B, C · z_* pentru D, E, F)
+│   ├── manual.php           executorul băncilor manuale, din cron la fiecare minut
+│   ├── manual-calcul.php    calculele băncilor manuale (și pentru API)
 │   └── probe/               bot-matematica.php · bot-echivalenta.php · zec-matematica.php · zec-echivalenta.php
 └── public/              → document root
-    ├── index.html · bot.js · bot.css · lucru.js · lucru.css (taburile + banca manuală)
-    ├── api/             _comun.php · bot.php (doar citire) · manual.php + _manual-calcul.php (banca manuală)
+    ├── index.html · bot.js · bot.css · lucru.js · lucru.css (taburile + băncile manuale)
+    ├── api/             _comun.php · bot.php (doar citire) · manual.php (băncile manuale)
     └── favicon.svg, robots.txt, .htaccess
 ```
 

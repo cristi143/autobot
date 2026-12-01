@@ -15,6 +15,7 @@ se citesc rezultatele — și **`docs/plan-bot-zec.md`** pentru băncile D, E, F
 | Piesă | Unde |
 |---|---|
 | Pagina | `public/index.html` · `bot.js` · `bot.css` · `lucru.js` · `lucru.css` |
+| Executor bănci manuale | `motor/manual.php`, cron **la fiecare minut** |
 | API (doar GET) | `public/api/bot.php` · `_comun.php` |
 | Motor | `motor/bot.php`, cron **orar, la minutul 2** |
 | **Reguli pure** | `motor/bot-reguli.php` |
@@ -41,18 +42,27 @@ TP și SL în ATR) — frecvențe 47–52,5%, mult sub pragul de cost.
 Configurarea (parola bazei): `/home/marcelpa/autobot-config.php`, în afara zonei
 publice, niciodată în git.
 
-**Din 01.12.2026 pagina are două taburi:** „Lucru” (primul, implicit) e versiunea
-nouă, la care lucrăm; „Băncile actuale” (`#bancile`) e pagina de dinainte,
-neschimbată — băncile A–G continuă să ruleze.
+**Din 02.12.2026 pagina are trei taburi:** „Banca mea” (Cristi, implicit),
+„Banca lui Claude” (`#claude`) și „Băncile actuale” (`#bancile`, A–G, neschimbate).
 
-**Tabul „Lucru” = banca manuală** (01.12.2026): 1000 USDC fictivi, ZEC cumpărat și
-vândut de mână (sumă, sau 25/50/75/100%). Tabele `m_banci`, `m_tranzactii`
-(migrația `2026-12-01-banca-manuala.sql`); API `public/api/manual.php` (GET stare,
-POST ordin — singurul loc din site care scrie), calcule pure în
-`public/api/_manual-calcul.php`, probă `motor/probe/manual-matematica.php` (38).
-Prețul de execuție îl ia serverul de la Binance (ask la cumpărare, bid la vânzare,
-0,075% pe parte); cel din pagină e doar pentru estimare. POST-ul cere antetul
-`X-Autobot-Ordin: 1` (contra formularelor de pe alte site-uri). Nu atinge `b_*`.
+**Băncile manuale = o întrecere Cristi vs Claude**, ambele pornite cu 1000 USDC în
+aceeași clipă (banca 2 = Cristi, 3 = Claude; 1 = proba din 01.12, arhivă).
+- Tabele `m_banci` (+ `tp`, `sl`, `tpsl_de_la`, `verificat_pana`), `m_tranzactii`
+  (+ `sursa`, `nota`), `m_ordine` (cumpărarea la preț). Migrații `2026-12-01-banca-manuala.sql`
+  și `2026-12-02-doua-banci-tp-sl.sql`.
+- API `public/api/manual.php`: GET `?banca=N`; POST `actiune` = `piata` (pe loc, la
+  bid/ask luat de server), `tpsl`, `cumpara_la`, `anuleaza`. Antet obligatoriu
+  `X-Autobot-Ordin: 1`. Stăpânul băncii după utilizatorul HTTP Basic (2 = oricine în
+  afară de `claude`; 1 și 3 = doar `claude`), dacă serverul îl transmite.
+- **Executorul** `motor/manual.php`, cron la fiecare minut: TP, SL, cumpărare limită
+  (sub preț) / stop (peste), pe lumânări de 1 minut închise. SL înaintea TP în același
+  minut; SL la prag sau mai rău, TP la prag sau mai bine. Un ordin se judecă doar pe
+  minutele de după ce a fost pus.
+- Calcule pure în `motor/manual-calcul.php` (folosite și de API), probă
+  `motor/probe/manual-matematica.php` (68).
+- Banca lui Claude e doar de citit în pagină; Claude tranzacționează prin API și își
+  scrie motivul în `nota`. Jurnalul lui, local: `../jurnal-claude-banca.md`.
+- Nimic de aici nu atinge `b_*`.
 
 ## ⛔ Ce NU se face aici
 

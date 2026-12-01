@@ -7,7 +7,7 @@
  */
 
 declare(strict_types=1);
-require __DIR__ . '/../../public/api/_manual-calcul.php';
+require __DIR__ . '/../manual-calcul.php';
 
 $caderi = 0; $n = 0;
 function eq(string $ce, $a, $b, float $tol = 1e-9): void {
@@ -83,6 +83,63 @@ echo "Drum complet: 1000 → 100% buy → 100% sell la același preț\n";
 $o1 = m_ordin('buy', 'procent', 100, 1000, 0, 100, 100, $f);
 $o2 = m_ordin('sell', 'procent', 100, $o1['usdc'], $o1['zec'], 100, 100, $f);
 eq('pierderea = doar cele două comisioane', $o2['usdc'], 1000 / (1 + $f) * (1 - $f), 1e-9);
+
+
+echo "Ordine automate (un minut)\n";
+$poz = ['usdc' => 0.0, 'zec' => 10.0, 'tp' => 110.0, 'sl' => 90.0, 'ordin' => null];
+$r = m_pasMinut($poz, ['t' => 1, 'o' => 100, 'h' => 105, 'l' => 95], $f);
+eq('nimic atins: fără evenimente', count($r['evenimente']), 0);
+$r = m_pasMinut($poz, ['t' => 1, 'o' => 100, 'h' => 111, 'l' => 95], $f);
+eq('TP atins: vinde tot la 110', $r['evenimente'][0]['ordin']['pret'], 110.0);
+eq('TP: USDC = 1100 × (1 − f)', $r['stare']['usdc'], 1100 * (1 - $f), 1e-9);
+eq('TP: TP și SL șterse', [$r['stare']['tp'], $r['stare']['sl']], [null, null]);
+$r = m_pasMinut($poz, ['t' => 1, 'o' => 112, 'h' => 115, 'l' => 111], $f);
+eq('TP cu deschidere peste: la deschidere (112)', $r['evenimente'][0]['ordin']['pret'], 112.0);
+$r = m_pasMinut($poz, ['t' => 1, 'o' => 100, 'h' => 100, 'l' => 89], $f);
+eq('SL atins: la 90', $r['evenimente'][0]['ordin']['pret'], 90.0);
+eq('SL: felul e sl', $r['evenimente'][0]['fel'], 'sl');
+$r = m_pasMinut($poz, ['t' => 1, 'o' => 85, 'h' => 86, 'l' => 80], $f);
+eq('SL cu deschidere sub: la deschidere (85), mai rău', $r['evenimente'][0]['ordin']['pret'], 85.0);
+$r = m_pasMinut($poz, ['t' => 1, 'o' => 100, 'h' => 120, 'l' => 80], $f);
+eq('TP și SL în același minut: câștigă SL', $r['evenimente'][0]['fel'], 'sl');
+$r = m_pasMinut(['usdc' => 0.0, 'zec' => 0.0, 'tp' => 110.0, 'sl' => 90.0, 'ordin' => null],
+                ['t' => 1, 'o' => 100, 'h' => 120, 'l' => 80], $f);
+eq('fără ZEC, TP/SL nu fac nimic', count($r['evenimente']), 0);
+
+$lim = ['usdc' => 1000.0, 'zec' => 0.0, 'tp' => null, 'sl' => null,
+        'ordin' => ['tip' => 'limita', 'pret' => 95.0, 'mod' => 'procent', 'valoare' => 50, 'tp' => 105.0, 'sl' => 90.0]];
+$r = m_pasMinut($lim, ['t' => 1, 'o' => 100, 'h' => 101, 'l' => 96], $f);
+eq('limită neatinsă: ordinul rămâne', $r['stare']['ordin'] !== null, true);
+$r = m_pasMinut($lim, ['t' => 1, 'o' => 100, 'h' => 101, 'l' => 94], $f);
+eq('limită atinsă: cumpără la 95', $r['evenimente'][0]['ordin']['pret'], 95.0);
+eq('limită 50%: rămân 500 USDC', $r['stare']['usdc'], 500.0, 1e-9);
+eq('limită: TP/SL atașate devin ale poziției', [$r['stare']['tp'], $r['stare']['sl']], [105.0, 90.0]);
+eq('limită: ordinul dispare', $r['stare']['ordin'], null);
+$r = m_pasMinut($lim, ['t' => 1, 'o' => 93, 'h' => 94, 'l' => 92], $f);
+eq('limită cu deschidere sub: la deschidere (93), mai bine', $r['evenimente'][0]['ordin']['pret'], 93.0);
+$st = $lim; $st['ordin']['tip'] = 'stop'; $st['ordin']['pret'] = 105.0;
+$r = m_pasMinut($st, ['t' => 1, 'o' => 100, 'h' => 106, 'l' => 99], $f);
+eq('stop atins: cumpără la 105', $r['evenimente'][0]['ordin']['pret'], 105.0);
+$r = m_pasMinut($st, ['t' => 1, 'o' => 107, 'h' => 108, 'l' => 106], $f);
+eq('stop cu deschidere peste: la deschidere (107), mai rău', $r['evenimente'][0]['ordin']['pret'], 107.0);
+$gol = $lim; $gol['usdc'] = 0.5;
+$r = m_pasMinut($gol, ['t' => 1, 'o' => 100, 'h' => 101, 'l' => 90], $f);
+eq('fără USDC la declanșare: ordin anulat', $r['evenimente'][0]['fel'], 'anulat');
+eq('anulat: ordinul dispare', $r['stare']['ordin'], null);
+$amb = $poz; $amb['usdc'] = 500.0; $amb['ordin'] = $lim['ordin'];
+$r = m_pasMinut($amb, ['t' => 1, 'o' => 100, 'h' => 100, 'l' => 89], $f);
+eq('SL și cumpărare în același minut: doar SL', count($r['evenimente']), 1);
+eq('cumpărarea rămâne pentru minutul următor', $r['stare']['ordin'] !== null, true);
+
+echo "Verificări TP/SL\n";
+eq('TP sub preț: refuzat', m_verificaTpSl(99.0, null, 100.0) !== null, true);
+eq('SL peste preț: refuzat', m_verificaTpSl(null, 101.0, 100.0) !== null, true);
+eq('TP 110 / SL 90 la 100: bune', m_verificaTpSl(110.0, 90.0, 100.0), null);
+eq('fără TP/SL: bune', m_verificaTpSl(null, null, 100.0), null);
+eq('atașate: TP sub cumpărare refuzat', m_verificaAtasate(90.0, null, 95.0) !== null, true);
+eq('atașate: SL peste cumpărare refuzat', m_verificaAtasate(null, 96.0, 95.0) !== null, true);
+eq('tip: sub ask = limită', m_tipCumparare(90.0, 100.0), 'limita');
+eq('tip: peste ask = stop', m_tipCumparare(110.0, 100.0), 'stop');
 
 printf("\n%d verificări, %d căderi\n", $n, $caderi);
 exit($caderi ? 1 : 0);

@@ -1,8 +1,11 @@
 <?php
 /**
- * Banca manuală — calculele, ca funcții pure (fără bază, fără rețea).
+ * Băncile manuale (Cristi, Claude) — calculele, ca funcții pure (fără bază, fără rețea).
  *
- * Separate de API ca să se poată verifica de mână: motor/probe/manual-matematica.php.
+ * Le folosesc două locuri: API-ul (`public/api/manual.php`, ordinele date din pagină)
+ * și executorul din cron (`motor/manual.php`, TP / SL / cumpărare la preț). O singură
+ * copie, ca cele două să nu se poată desincroniza. Verificate de mână în
+ * motor/probe/manual-matematica.php.
  *
  * Execuția, ca la băncile automate: cumpărarea la ask, vânzarea la bid,
  * comisionul pe fiecare parte, în USDC. Fără levier: nu se cumpără cu mai mult
@@ -115,3 +118,81 @@ function m_pozitie(array $tr): array {
 
 function m_nr(float $x): string { return number_format($x, 2, ',', '.'); }
 function m_procentText(float $p): string { return rtrim(rtrim(number_format($p, 2, ',', ''), '0'), ',') . '%'; }
+
+/* ======================================================= ordinele automate */
+
+/**
+ * Felul unei cumpărări la preț: sub prețul de acum = „limită” (cumpără la scădere),
+ * peste = „stop” (cumpără la spargere).
+ */
+function m_tipCumparare(float $pret, float $ask): string { return $pret < $ask ? 'limita' : 'stop'; }
+
+/**
+ * Verifică TP / SL pentru o poziție long, față de prețul de vânzare de acum.
+ * null = nesetat. Întoarce mesajul de eroare sau null.
+ */
+function m_verificaTpSl(?float $tp, ?float $sl, float $bid): ?string {
+    if ($tp !== null && !($tp > 0)) return 'Take profit trebuie să fie un preț pozitiv.';
+    if ($sl !== null && !($sl > 0)) return 'Stop loss trebuie să fie un preț pozitiv.';
+    if ($tp !== null && $tp <= $bid) return 'Take profit (' . m_nr($tp) . ') e sub prețul de acum (' . m_nr($bid) . '): s-ar vinde imediat.';
+    if ($sl !== null && $sl >= $bid) return 'Stop loss (' . m_nr($sl) . ') e peste prețul de acum (' . m_nr($bid) . '): s-ar vinde imediat.';
+    return null;
+}
+
+/** TP / SL atașate unei cumpărări la `$pret`: TP peste, SL sub. */
+function m_verificaAtasate(?float $tp, ?float $sl, float $pret): ?string {
+    if ($tp !== null && !($tp > $pret)) return 'Take profit trebuie să fie peste prețul de cumpărare.';
+    if ($sl !== null && !($sl < $pret && $sl > 0)) return 'Stop loss trebuie să fie sub prețul de cumpărare.';
+    return null;
+}
+
+/**
+ * Un minut de piață pentru o bancă. Pur: primește starea, întoarce starea nouă și ce s-a executat.
+ *
+ * $s = ['usdc', 'zec', 'tp'|null, 'sl'|null, 'ordin' => null | ['tip','pret','mod','valoare','tp','sl']]
+ * $m = lumânarea de 1 minut ['t','o','h','l'] (prețuri de tranzacționare)
+ *
+ * Ordinea, conservatoare:
+ *   1. poziția: SL înaintea TP când amândouă sunt atinse în același minut (nu se
+ *      poate ști care a fost primul, iar presupunerea optimistă dă profituri false);
+ *      SL se execută la SL sau mai rău, dacă minutul a deschis deja sub el; TP la TP
+ *      sau mai bine, dacă a deschis peste.
+ *   2. cumpărarea la preț — doar dacă în minutul ăsta nu s-a vândut nimic. Limita
+ *      la preț sau mai bine, stopul la preț sau mai rău. TP / SL atașate devin ale
+ *      poziției, verificate abia din minutul următor.
+ *
+ * @return array ['stare' => $s, 'evenimente' => [['fel' => 'tp'|'sl'|'cumparare'|'anulat', ...]]]
+ */
+function m_pasMinut(array $s, array $m, float $f): array {
+    $ev = [];
+    if ($s['zec'] > 0 && ($s['tp'] !== null || $s['sl'] !== null)) {
+        $fel = null; $pret = null;
+        if ($s['sl'] !== null && $m['l'] <= $s['sl'])      { $fel = 'sl'; $pret = min($s['sl'], $m['o']); }
+        elseif ($s['tp'] !== null && $m['h'] >= $s['tp'])  { $fel = 'tp'; $pret = max($s['tp'], $m['o']); }
+        if ($fel) {
+            $o = m_ordin('sell', 'procent', 100, $s['usdc'], $s['zec'], $pret, $pret, $f);
+            $ev[] = ['fel' => $fel, 'prag' => $s[$fel], 'ordin' => $o, 't' => $m['t']];
+            $s['usdc'] = $o['usdc']; $s['zec'] = 0.0; $s['tp'] = null; $s['sl'] = null;
+            return ['stare' => $s, 'evenimente' => $ev];
+        }
+    }
+    $c = $s['ordin'] ?? null;
+    if ($c) {
+        $pret = null;
+        if ($c['tip'] === 'limita' && $m['l'] <= $c['pret']) $pret = min($c['pret'], $m['o']);
+        if ($c['tip'] === 'stop'   && $m['h'] >= $c['pret']) $pret = max($c['pret'], $m['o']);
+        if ($pret !== null) {
+            $o = m_ordin('buy', $c['mod'], (float)$c['valoare'], $s['usdc'], $s['zec'], $pret, $pret, $f);
+            $s['ordin'] = null;
+            if (!$o['ok']) {
+                $ev[] = ['fel' => 'anulat', 'motiv' => $o['eroare'], 't' => $m['t']];
+            } else {
+                $ev[] = ['fel' => 'cumparare', 'ordin' => $o, 't' => $m['t']];
+                $s['usdc'] = $o['usdc']; $s['zec'] = $o['zec'];
+                if ($c['tp'] !== null) $s['tp'] = (float)$c['tp'];
+                if ($c['sl'] !== null) $s['sl'] = (float)$c['sl'];
+            }
+        }
+    }
+    return ['stare' => $s, 'evenimente' => $ev];
+}

@@ -24,102 +24,105 @@
 </header>
 
 <nav class="taburi" role="tablist">
-  <button type="button" role="tab" id="buton-lucru" aria-controls="tab-lucru" aria-selected="true">Lucru</button>
+  <button type="button" role="tab" id="buton-mea" aria-controls="tab-mea" aria-selected="true">Banca mea</button>
+  <button type="button" role="tab" id="buton-claude" aria-controls="tab-claude" aria-selected="false">Banca lui Claude</button>
   <button type="button" role="tab" id="buton-banci" aria-controls="tab-banci" aria-selected="false">Băncile actuale</button>
 </nav>
 
 <div class="banda" id="banda" hidden></div>
 
-<!-- Tabul 1: versiunea nouă, la care lucrăm. Banca manuală: cumperi și vinzi ZEC de mână. -->
-<div class="panou" id="tab-lucru" role="tabpanel" aria-labelledby="buton-lucru">
-  <main class="corp lucru">
+<!-- Băncile manuale: a lui Cristi (se poate tranzacționa din pagină) și a lui Claude
+     (doar de citit aici; Claude tranzacționează prin API). Același șablon, două bănci. -->
+<div class="panou" id="tab-mea" role="tabpanel" aria-labelledby="buton-mea">
+  <main class="corp lucru" id="vedere-mea"></main>
+</div>
+<div class="panou" id="tab-claude" role="tabpanel" aria-labelledby="buton-claude" hidden>
+  <main class="corp lucru" id="vedere-claude"></main>
+</div>
 
-    <p class="m-eroare-generala" id="m-eroare" hidden></p>
+<template id="m-sablon">
+  <div class="m-intrecere" data-r="intrecere"></div>
 
-    <div class="m-grila">
+  <p class="m-eroare-generala" data-r="eroare" hidden></p>
+  <p class="m-alerta" data-r="executor" hidden></p>
+  <p class="m-info-claude" data-r="info-claude" hidden>
+    <b>Banca lui Claude.</b> Aici doar privești: Claude decide singur când cumpără și
+    când vinde, iar motivul fiecărei decizii apare sub tranzacția ei.
+  </p>
 
-      <!-- Banca -->
-      <section class="m-card m-sumar" aria-label="Banca manuală">
-        <div class="m-card-cap">
-          <span class="m-titlu">Banca manuală</span>
-          <span class="m-pastila">ZEC / USDC</span>
-        </div>
-        <div class="m-eticheta">Valoare totală</div>
-        <div class="m-total"><span id="m-total">—</span> <span class="m-unitate">USDC</span></div>
-        <div class="m-pnl" id="m-pnl">—</div>
-
-        <div class="m-alocare" aria-hidden="true">
-          <span class="m-alocare-zec" id="m-alocare-zec" style="width:0%"></span>
-        </div>
-        <div class="m-alocare-legenda">
-          <span><i class="m-punct zec"></i>ZEC <b id="m-pondere-zec">0%</b></span>
-          <span><i class="m-punct usdc"></i>USDC <b id="m-pondere-usdc">100%</b></span>
-        </div>
-
-        <dl class="m-cifre">
-          <div><dt>USDC disponibil</dt><dd id="m-usdc">—</dd></div>
-          <div><dt>ZEC deținut</dt><dd id="m-zec">—</dd><dd class="m-sub" id="m-zec-val"></dd></div>
-          <div><dt>Preț mediu de intrare</dt><dd id="m-mediu">—</dd></div>
-          <div><dt>Poziția deschisă</dt><dd id="m-poz">—</dd><dd class="m-sub" id="m-poz-proc"></dd></div>
-        </dl>
-        <p class="m-nota" id="m-nota"></p>
-      </section>
-
-      <!-- Ordinul -->
-      <section class="m-card m-ordin" aria-label="Ordin">
-        <div class="m-comutator" role="tablist" aria-label="Cumpără sau vinde">
-          <button type="button" role="tab" id="m-buy" class="activ" aria-selected="true">Cumpără</button>
-          <button type="button" role="tab" id="m-sell" aria-selected="false">Vinde</button>
-        </div>
-
-        <div class="m-pret-rand">
-          <span class="m-eticheta" id="m-pret-eticheta">Preț de cumpărare (ask)</span>
-          <span class="m-pret"><i class="m-viu" id="m-viu"></i><span id="m-pret">—</span></span>
-        </div>
-
-        <label class="m-eticheta" for="m-suma">Sumă</label>
-        <div class="m-camp">
-          <input id="m-suma" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
-          <span class="m-camp-unitate">USDC</span>
-        </div>
-
-        <div class="m-procente" id="m-procente">
-          <button type="button" data-p="25">25%</button>
-          <button type="button" data-p="50">50%</button>
-          <button type="button" data-p="75">75%</button>
-          <button type="button" data-p="100">100%</button>
-        </div>
-
-        <dl class="m-estimare">
-          <div><dt id="m-disp-eticheta">Disponibil</dt><dd id="m-disp">—</dd></div>
-          <div><dt id="m-primesti-eticheta">Primești ≈</dt><dd id="m-primesti">—</dd></div>
-          <div><dt>Comision (<span id="m-comision-proc">0,075</span>%) ≈</dt><dd id="m-comision">—</dd></div>
-        </dl>
-
-        <button type="button" class="m-executa buy" id="m-executa" disabled>Cumpără ZEC</button>
-        <p class="m-mesaj" id="m-mesaj" role="status" hidden></p>
-      </section>
-    </div>
-
-    <!-- Istoricul -->
-    <section class="m-card m-istoric" aria-label="Tranzacțiile">
+  <div class="m-grila">
+    <section class="m-card m-sumar">
       <div class="m-card-cap">
-        <span class="m-titlu">Tranzacții</span>
-        <span class="m-sub" id="m-realizat"></span>
+        <span class="m-titlu" data-r="titlu">Banca</span>
+        <span class="m-pastila">ZEC / USDC</span>
       </div>
-      <div class="m-tabel-invelis">
-        <table class="m-tabel">
-          <thead>
-            <tr><th>Când</th><th>Tip</th><th class="nr">Cantitate</th><th class="nr">Preț</th>
-                <th class="nr">Valoare</th><th class="nr">Comision</th><th class="nr">Rezultat</th></tr>
-          </thead>
-          <tbody id="m-tranzactii"><tr><td colspan="7" class="m-gol">Nicio tranzacție încă.</td></tr></tbody>
-        </table>
+      <div class="m-eticheta">Valoare totală</div>
+      <div class="m-total"><span data-r="total">—</span> <span class="m-unitate">USDC</span></div>
+      <div class="m-pnl" data-r="pnl">—</div>
+      <div class="m-alocare" aria-hidden="true"><span class="m-alocare-zec" data-r="alocare" style="width:0%"></span></div>
+      <div class="m-alocare-legenda">
+        <span><i class="m-punct zec"></i>ZEC <b data-r="pondere-zec">0%</b></span>
+        <span><i class="m-punct usdc"></i>USDC <b data-r="pondere-usdc">100%</b></span>
       </div>
+      <dl class="m-cifre">
+        <div><dt>USDC disponibil</dt><dd data-r="usdc">—</dd></div>
+        <div><dt>ZEC deținut</dt><dd data-r="zec">—</dd><dd class="m-sub" data-r="zec-val"></dd></div>
+        <div><dt>Preț mediu de intrare</dt><dd data-r="mediu">—</dd></div>
+        <div><dt>Poziția deschisă</dt><dd data-r="poz">—</dd><dd class="m-sub" data-r="poz-proc"></dd></div>
+      </dl>
+      <p class="m-nota" data-r="nota"></p>
     </section>
 
-  </main>
-</div>
+    <section class="m-card m-ordin" data-r="card-ordin">
+      <div class="m-card-cap"><span class="m-titlu">La piață, acum</span></div>
+      <div class="m-comutator" role="tablist">
+        <button type="button" role="tab" data-r="buy" class="activ">Cumpără</button>
+        <button type="button" role="tab" data-r="sell">Vinde</button>
+      </div>
+      <div class="m-pret-rand">
+        <span class="m-eticheta" data-r="pret-eticheta">Preț de cumpărare (ask)</span>
+        <span class="m-pret"><i class="m-viu" data-r="viu"></i><span data-r="pret">—</span></span>
+      </div>
+      <label class="m-eticheta">Sumă
+        <span class="m-camp"><input data-r="suma" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00"><span class="m-camp-unitate">USDC</span></span>
+      </label>
+      <div class="m-procente" data-r="procente">
+        <button type="button" data-p="25">25%</button><button type="button" data-p="50">50%</button>
+        <button type="button" data-p="75">75%</button><button type="button" data-p="100">100%</button>
+      </div>
+      <dl class="m-estimare">
+        <div><dt data-r="disp-eticheta">Disponibil</dt><dd data-r="disp">—</dd></div>
+        <div><dt data-r="primesti-eticheta">Primești ≈</dt><dd data-r="primesti">—</dd></div>
+        <div><dt>Comision (<span data-r="comision-proc">0,075</span>%) ≈</dt><dd data-r="comision">—</dd></div>
+      </dl>
+      <button type="button" class="m-executa buy" data-r="executa" disabled>Cumpără ZEC</button>
+      <p class="m-mesaj" data-r="mesaj" role="status" hidden></p>
+    </section>
+  </div>
+
+  <section class="m-card m-automate">
+    <div class="m-card-cap">
+      <span class="m-titlu">Ordine automate</span>
+      <span class="m-sub" data-r="automate-sub">se execută pe server, și cu pagina închisă</span>
+    </div>
+    <div class="m-automate-grila">
+      <div class="m-panou-auto" data-r="panou-tpsl"></div>
+      <div class="m-panou-auto" data-r="panou-cumpara"></div>
+    </div>
+    <p class="m-mesaj" data-r="mesaj-auto" role="status" hidden></p>
+  </section>
+
+  <section class="m-card m-istoric">
+    <div class="m-card-cap"><span class="m-titlu">Tranzacții</span><span class="m-sub" data-r="realizat"></span></div>
+    <div class="m-tabel-invelis">
+      <table class="m-tabel">
+        <thead><tr><th>Când</th><th>Tip</th><th class="nr">Cantitate</th><th class="nr">Preț</th>
+                   <th class="nr">Valoare</th><th class="nr">Comision</th><th class="nr">Rezultat</th></tr></thead>
+        <tbody data-r="tranzactii"><tr><td colspan="7" class="m-gol">Nicio tranzacție încă.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</template>
 
 <!-- Tabul 2: băncile A–G, neschimbate. Motorul rulează la fel, oricare tab e deschis. -->
 <div class="panou" id="tab-banci" role="tabpanel" aria-labelledby="buton-banci" hidden>
