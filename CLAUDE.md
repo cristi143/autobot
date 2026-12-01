@@ -103,11 +103,12 @@ Detaliile în `docs/plan-bot.md` — **nu le reinventa.**
 - **Lista de Cron Jobs e comună pe tot contul cPanel.** Citește comanda întreagă
   înainte de Delete (s-a șters odată motorul greșit).
 
-## Parola — amânată deliberat
+## Parola — activă din 01.12.2026
 
-Site-ul e deschis, intenționat: date fictive. Utilizatorul a cerut să fie întrebat
-din nou înainte de bani reali, chei API pe server sau date care nu se pot reface.
-**Până atunci nu insista.** Capcana de la deploy: `DEPLOY.md` §2.1.
+HTTP Basic pe tot site-ul (cerută de utilizator), cu excepție pentru `/.well-known/`.
+Liniile stau în `public/.htaccess`; utilizatorul și parola, în cPanel → Directory
+Privacy. Detalii și capcana de la deploy: `DEPLOY.md` §2.1. Înainte de bani reali
+sau chei API pe server, utilizatorul tot vrea să fie întrebat.
 
 ## Context vecin
 

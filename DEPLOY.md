@@ -78,26 +78,24 @@ cd /home/marcelpa/repositories/autobot; { date; git fetch origin; git merge --ff
 
 ---
 
-## 2.1 Parola — AMÂNATĂ DELIBERAT (19.09.2026)
+## 2.1 Parola — ACTIVĂ din 01.12.2026
 
-**Site-ul rămâne deschis, și e o decizie, nu o scăpare.** Cât timp băncile sunt
-simulate, cel mai rău lucru pe care îl poate face un străin care nimerește
-adresa e să strice o simulare.
+Autentificare HTTP Basic pe tot site-ul, cerută de utilizator pe 01.12.2026.
 
-**De reluat subiectul** la bani reali, chei API pe server, date care nu sunt
-fictive, sau dacă adresa ajunge la altcineva. Utilizatorul a cerut explicit să
-fie întrebat atunci.
-
-⚠ **Când se face, capcana e aici, și șterge parola tăcut.** cPanel → *Directory
-Privacy* scrie liniile de autentificare în `.htaccess`-ul din document root —
-**exact fișierul pe care deploy-ul îl suprascrie** cu `public/.htaccess` din
-repo. Configurată doar din cPanel, parola dispare la primul deploy și nimic nu
-anunță.
-
-Deci: o configurezi din cPanel, apoi copiezi din File Manager liniile `AuthType`
-/ `AuthName` / `AuthUserFile` / `Require valid-user` și le pui permanent în
-`public/.htaccess`, în git. Fișierul `.htpasswd` rămâne unde l-a pus cPanel, în
-afara document root-ului, deci supraviețuiește.
+- **Utilizatorul și parola** se gestionează din cPanel → *Directory Privacy* →
+  folderul `autobot.dunitru.ro`. cPanel ține fișierul cu parola în
+  `/home/marcelpa/.htpasswds/autobot.dunitru.ro/passwd`, în afara webului, unde
+  deploy-ul nu ajunge. Schimbarea parolei se face tot de acolo, fără deploy.
+- **Liniile `AuthType` / `AuthUserFile` / `Require` stau în `public/.htaccess`, în
+  git.** Directory Privacy le scrie în `.htaccess`-ul din document root, adică exact
+  fișierul pe care deploy-ul îl suprascrie. Doar din cPanel, parola ar dispărea
+  tăcut la primul deploy.
+- **`/.well-known/` rămâne fără parolă** — acolo verifică AutoSSL domeniul; cu
+  parolă și pe el, certificatul nu se mai reînnoiește.
+- Motorul nu e afectat: rulează din cron, din linia de comandă, și vorbește doar cu
+  Binance.
+- Dacă `AuthUserFile` arată spre un fișier care nu există, site-ul dă eroare 500 la
+  login. Calea trebuie să fie exact cea scrisă de Directory Privacy.
 
 ---
 

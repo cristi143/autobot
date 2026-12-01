@@ -17,6 +17,26 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 # funcțională, ca un semn de carte să nu dea în gol.
 RedirectMatch 301 ^/unealta/?$ /
 
+# Parola (din 01.12.2026).
+#
+# Utilizatorul și parola se creează din cPanel → Directory Privacy, care scrie
+# fișierul de mai jos în afara webului (deploy-ul nu-l atinge). Liniile stau
+# AICI, în git, pentru că Directory Privacy le scrie în .htaccess-ul din document
+# root — exact fișierul pe care deploy-ul îl suprascrie. Doar din cPanel, parola
+# ar dispărea tăcut la primul deploy.
+#
+# Excepția pentru .well-known: acolo verifică AutoSSL domeniul. Cu parolă și pe
+# el, certificatul nu se mai reînnoiește.
+AuthType Basic
+AuthName "autobot"
+AuthUserFile "/home/marcelpa/.htpasswds/autobot.dunitru.ro/passwd"
+Require valid-user
+SetEnvIf Request_URI "^/\.well-known/" fara_parola
+Order Deny,Allow
+Deny from all
+Allow from env=fara_parola
+Satisfy Any
+
 DirectoryIndex index.html
 Options -Indexes
 
