@@ -173,7 +173,7 @@
     // Avertisment dacă executorul din cron nu mai rulează, cât timp are ceva de păzit.
     function executor() {
       var s = v.stare, b = s.banca;
-      var arePaza = (b.zec > 0 && (b.tp !== null || b.sl !== null)) || !!s.ordin;
+      var arePaza = (b.zec > 0 && (b.tp !== null || b.sl !== null || !!b.trail)) || !!s.ordin;
       var vechi = b.verificat_pana === null ? Infinity : (s.acum - b.verificat_pana) / 60000;
       var x = r("executor");
       x.hidden = !(arePaza && vechi > 4);
@@ -241,16 +241,31 @@
     }
 
     /* ---- TP / SL ---- */
-    function campPret(eticheta, cheie, valoareInit, cls) {
+    function campPret(eticheta, cheie, valoareInit, cls, unitate) {
       var l = el("label", "m-auto-camp " + cls);
       l.appendChild(el("span", "m-auto-eticheta", eticheta));
       var c = el("span", "m-camp mic");
       var i = el("input"); i.type = "text"; i.inputMode = "decimal"; i.autocomplete = "off";
       i.placeholder = "nesetat"; i.setAttribute("data-c", cheie); i.value = pretCamp(valoareInit);
-      c.appendChild(i); c.appendChild(el("span", "m-camp-unitate", "USDC"));
+      c.appendChild(i); c.appendChild(el("span", "m-camp-unitate", unitate || "USDC"));
       l.appendChild(c);
       l.appendChild(el("span", "m-auto-indiciu"));
       return l;
+    }
+
+    // Trailing-ul: textul pentru citire și pragul la care ar porni cu valorile din formular.
+    function textTrail(pct, activare, laOrdin) {
+      return nr(pct, pct % 1 ? 2 : 0) + "% sub vârf" + (activare !== null ? ", pornește la " + nr(activare, 2)
+                                                                          : laOrdin ? ", de la cumpărare" : ", pornit imediat");
+    }
+    function pragTrail(pct, activare) {
+      var t = v.stare.banca.trail;
+      if (t && t.varf !== null && (t.activare === activare || (t.activare !== null && activare !== null && Math.abs(t.activare - activare) < 1e-9))) {
+        return { prag: t.varf * (1 - pct / 100), varf: t.varf, pornit: true };
+      }
+      if (!carte) return null;
+      if (activare === null || carte.bid >= activare) return { prag: carte.bid * (1 - pct / 100), varf: carte.bid, pornit: true, nou: true };
+      return { prag: activare * (1 - pct / 100), varf: activare, pornit: false };
     }
 
     // Ce înseamnă un prag pentru poziția de acum: % față de intrare și profitul net la vânzare.
@@ -268,28 +283,33 @@
       if (tpslMurdar && b.zec > 0) { actualizeazaIndicii(); return; }   // nu rescriem ce a scris utilizatorul
       c.textContent = "";
       var cap = el("div", "m-auto-titlu");
-      cap.appendChild(el("span", "", "Take profit / Stop loss"));
-      var areTpSl = b.tp !== null || b.sl !== null;
+      cap.appendChild(el("span", "", "Take profit / Stop loss / Trailing"));
+      var areTpSl = b.tp !== null || b.sl !== null || !!b.trail;
       cap.appendChild(el("span", "m-stare " + (b.zec > 0 && areTpSl ? "activ" : ""), b.zec > 0 ? (areTpSl ? "activ" : "nesetat") : "fără poziție"));
       c.appendChild(cap);
 
       if (!(b.zec > 0)) {
         c.appendChild(el("p", "m-auto-gol", editabila
-          ? "Nu ai ZEC acum. TP și SL se pun pe o poziție deschisă — sau le atașezi unui ordin de cumpărare la preț."
+          ? "Nu ai ZEC acum. TP, SL și trailing-ul se pun pe o poziție deschisă — sau le atașezi unui ordin de cumpărare la preț."
           : "Claude nu are ZEC acum."));
         return;
       }
       if (!editabila) {
         c.appendChild(randCitire("Take profit", b.tp, "plus"));
         c.appendChild(randCitire("Stop loss", b.sl, "minus"));
+        c.appendChild(randTrail(b.trail));
         return;
       }
       c.appendChild(campPret("Take profit", "tp", b.tp, "tp"));
       c.appendChild(campPret("Stop loss", "sl", b.sl, "sl"));
+      var dub = el("div", "m-auto-dublu");
+      dub.appendChild(campPret("Trailing", "trail_pct", b.trail ? b.trail.pct : null, "tr", "%"));
+      dub.appendChild(campPret("Pornește la (opțional)", "trail_activare", b.trail ? b.trail.activare : null, "ta"));
+      c.appendChild(dub);
       var btn = el("div", "m-auto-butoane");
       var salv = el("button", "m-buton principal", "Salvează"); salv.type = "button"; salv.setAttribute("data-c", "salveaza");
       btn.appendChild(salv);
-      if (areTpSl) { var st = el("button", "m-buton", "Șterge amândouă"); st.type = "button"; st.setAttribute("data-c", "sterge"); btn.appendChild(st); }
+      if (areTpSl) { var st = el("button", "m-buton", "Șterge tot"); st.type = "button"; st.setAttribute("data-c", "sterge"); btn.appendChild(st); }
       c.appendChild(btn);
       actualizeazaIndicii();
 
@@ -300,7 +320,7 @@
       salv.addEventListener("click", salveazaTpSl);
       if (areTpSl) c.querySelector('[data-c="sterge"]').addEventListener("click", function () {
         tpslMurdar = false;
-        trimiteLa({ actiune: "tpsl", tp: null, sl: null }, "mesaj-auto").catch(function () {});
+        trimiteLa({ actiune: "tpsl", tp: null, sl: null, trail_pct: null, trail_activare: null }, "mesaj-auto").catch(function () {});
       });
     }
 
@@ -312,18 +332,53 @@
       return d;
     }
 
+    function randTrail(t) {
+      var d = el("div", "m-auto-citire");
+      d.appendChild(el("span", "m-auto-eticheta", "Trailing"));
+      if (!t) { d.appendChild(el("b", "", "nesetat")); return d; }
+      d.appendChild(el("b", "minus", textTrail(t.pct, t.activare)));
+      if (t.prag !== null) {
+        d.setAttribute("data-pret", t.prag);
+        d.appendChild(el("span", "m-auto-indiciu", "vârf " + nr(t.varf, 2) + " · prag " + nr(t.prag, 2) + " · " + indiciuPrag(t.prag)));
+      } else {
+        d.appendChild(el("span", "m-auto-indiciu", "așteaptă să urce prețul la " + nr(t.activare, 2)));
+      }
+      return d;
+    }
+
     function actualizeazaCitire() {
+      var t = v.stare && v.stare.banca.trail;
       Array.prototype.forEach.call(r("panou-tpsl").querySelectorAll(".m-auto-citire[data-pret]"), function (d) {
-        d.querySelector(".m-auto-indiciu").textContent = indiciuPrag(+d.getAttribute("data-pret"));
+        var x = +d.getAttribute("data-pret"), pre = "";
+        if (t && t.prag === x) pre = "vârf " + nr(t.varf, 2) + " · prag " + nr(t.prag, 2) + " · ";
+        d.querySelector(".m-auto-indiciu").textContent = pre + indiciuPrag(x);
       });
     }
 
     function actualizeazaIndicii() {
       var c = r("panou-tpsl");
+      var act = citeste((c.querySelector('[data-c="trail_activare"]') || {}).value);
       Array.prototype.forEach.call(c.querySelectorAll(".m-auto-camp"), function (l) {
-        var i = l.querySelector("input"), x = citeste(i.value);
-        l.querySelector(".m-auto-indiciu").textContent = x === null ? "nesetat — nu se vinde automat" : (isNaN(x) ? "preț greșit" : indiciuPrag(x));
-        l.querySelector(".m-camp").classList.toggle("gresit", isNaN(x));
+        var i = l.querySelector("input"), x = citeste(i.value), k = i.getAttribute("data-c"), t = "";
+        if (k === "trail_pct") {
+          var bun = x !== null && !isNaN(x) && x >= 0.1 && x <= 50;
+          if (x === null) t = "nesetat — fără trailing";
+          else if (!bun) t = "între 0,1% și 50%";
+          else if (act !== null && isNaN(act)) t = "";
+          else {
+            var p = pragTrail(x, act);
+            t = !p ? "" : p.pornit ? "prag " + nr(p.prag, 2) + " (vârf " + nr(p.varf, 2) + ") · " + indiciuPrag(p.prag)
+                                   : "pornește la " + nr(act, 2) + "; atunci pragul e " + nr(p.prag, 2) + ", apoi urcă după preț";
+          }
+          l.querySelector(".m-camp").classList.toggle("gresit", x !== null && !bun);
+        } else if (k === "trail_activare") {
+          t = x === null ? "gol = pornește de la prețul de acum" : (isNaN(x) ? "preț greșit" : indiciuPrag(x));
+          l.querySelector(".m-camp").classList.toggle("gresit", isNaN(x));
+        } else {
+          t = x === null ? "nesetat — nu se vinde automat" : (isNaN(x) ? "preț greșit" : indiciuPrag(x));
+          l.querySelector(".m-camp").classList.toggle("gresit", isNaN(x));
+        }
+        l.querySelector(".m-auto-indiciu").textContent = t;
       });
       var salv = c.querySelector('[data-c="salveaza"]');
       if (salv) { salv.disabled = trimite || !tpslMurdar; salv.textContent = trimite ? "Se salvează…" : "Salvează"; }
@@ -331,9 +386,11 @@
 
     function salveazaTpSl() {
       var c = r("panou-tpsl");
-      var tp = citeste(c.querySelector('[data-c="tp"]').value), sl = citeste(c.querySelector('[data-c="sl"]').value);
-      if ((tp !== null && isNaN(tp)) || (sl !== null && isNaN(sl))) { mesaj("mesaj-auto", "Preț greșit.", "rau", false); return; }
-      trimiteLa({ actiune: "tpsl", tp: tp, sl: sl }, "mesaj-auto")
+      var q = function (k) { return citeste(c.querySelector('[data-c="' + k + '"]').value); };
+      var tp = q("tp"), sl = q("sl"), tpc = q("trail_pct"), tac = q("trail_activare");
+      if ([tp, sl, tpc, tac].some(function (x) { return x !== null && isNaN(x); })) { mesaj("mesaj-auto", "Număr greșit.", "rau", false); return; }
+      if (tac !== null && tpc === null) { mesaj("mesaj-auto", "Activarea are nevoie și de distanța trailing-ului (%).", "rau", false); return; }
+      trimiteLa({ actiune: "tpsl", tp: tp, sl: sl, trail_pct: tpc, trail_activare: tac }, "mesaj-auto")
         .then(function () { tpslMurdar = false; desenat = null; if (document.activeElement) document.activeElement.blur(); v.deseneaza(); }, function () {});
     }
 
@@ -341,7 +398,8 @@
     function textOrdin(o) {
       return (o.tip === "limita" ? "Cumpără dacă prețul scade la " : "Cumpără dacă prețul urcă la ") + nr(o.pret, 2)
         + " · " + (o.mod === "procent" ? nr(o.valoare, 0) + "% din USDC" : nr(o.valoare, 2) + " USDC")
-        + (o.tp !== null ? " · TP " + nr(o.tp, 2) : "") + (o.sl !== null ? " · SL " + nr(o.sl, 2) : "");
+        + (o.tp !== null ? " · TP " + nr(o.tp, 2) : "") + (o.sl !== null ? " · SL " + nr(o.sl, 2) : "")
+        + (o.trail_pct !== null && o.trail_pct !== undefined ? " · trailing " + textTrail(o.trail_pct, o.trail_activare, true) : "");
     }
 
     function panouCumpara() {
@@ -396,6 +454,10 @@
       dub.appendChild(campPret("TP (opțional)", "tp", null, "tp"));
       dub.appendChild(campPret("SL (opțional)", "sl", null, "sl"));
       c.appendChild(dub);
+      var dt = el("div", "m-auto-dublu");
+      dt.appendChild(campPret("Trailing (opțional)", "trail_pct", null, "tr", "%"));
+      dt.appendChild(campPret("Pornește la (opțional)", "trail_activare", null, "ta"));
+      c.appendChild(dt);
       var pl = el("button", "m-buton principal lat", "Plasează ordinul"); pl.type = "button"; pl.setAttribute("data-c", "plaseaza");
       c.appendChild(pl);
 
@@ -414,7 +476,7 @@
 
     function formularCumpara() {
       var c = r("panou-cumpara"), q = function (k) { var i = c.querySelector('[data-c="' + k + '"]'); return i ? citeste(i.value) : null; };
-      return { pret: q("pret"), suma: q("suma"), tp: q("tp"), sl: q("sl") };
+      return { pret: q("pret"), suma: q("suma"), tp: q("tp"), sl: q("sl"), tpc: q("trail_pct"), tac: q("trail_activare") };
     }
 
     function verificaCumpara() {
@@ -428,6 +490,9 @@
       } else if (b.usdc < MINIM) return { eroare: "Nu ai USDC de cheltuit." };
       if (f.tp !== null && (isNaN(f.tp) || f.tp <= f.pret)) return { eroare: "TP trebuie să fie peste prețul de cumpărare." };
       if (f.sl !== null && (isNaN(f.sl) || f.sl >= f.pret)) return { eroare: "SL trebuie să fie sub prețul de cumpărare." };
+      if (f.tpc !== null && (isNaN(f.tpc) || f.tpc < 0.1 || f.tpc > 50)) return { eroare: "Trailing-ul trebuie să fie între 0,1% și 50%." };
+      if (f.tac !== null && (isNaN(f.tac) || !(f.tac > 0))) return { eroare: "Preț de pornire greșit." };
+      if (f.tac !== null && f.tpc === null) return { eroare: "Pornirea are nevoie și de distanța trailing-ului (%)." };
       return { ok: true, f: f };
     }
 
@@ -446,6 +511,13 @@
         var x = f[k];
         l.textContent = x === null ? "" : (isNaN(x) || !(f.pret > 0) ? "" : semn((x / f.pret - 1) * 100, 2) + "% față de cumpărare");
       });
+      var lt = c.querySelector(".m-auto-camp.tr .m-auto-indiciu"), la = c.querySelector(".m-auto-camp.ta .m-auto-indiciu");
+      var okP = f.pret > 0 && !isNaN(f.pret), okT = f.tpc !== null && !isNaN(f.tpc) && f.tpc >= 0.1 && f.tpc <= 50;
+      var okA = f.tac === null || (!isNaN(f.tac) && f.tac > 0);
+      lt.textContent = !okP || !okT || !okA ? "" : (f.tac === null || f.tac <= f.pret
+        ? "prag inițial " + nr(f.pret * (1 - f.tpc / 100), 2) + ", apoi urcă după preț"
+        : "de la " + nr(f.tac, 2) + " pragul e " + nr(f.tac * (1 - f.tpc / 100), 2) + ", apoi urcă");
+      la.textContent = f.tac === null ? (okT ? "gol = de la cumpărare" : "") : (!okP || isNaN(f.tac) ? "" : semn((f.tac / f.pret - 1) * 100, 2) + "% față de cumpărare");
       Array.prototype.forEach.call(c.querySelectorAll(".m-procente button"), function (bt) {
         bt.classList.toggle("activ", cump.procent !== null && +bt.getAttribute("data-p") === cump.procent);
       });
@@ -460,14 +532,14 @@
     function plaseaza() {
       var ve = verificaCumpara(); if (!ve.ok || trimite) return;
       var f = ve.f;
-      var corp = { actiune: "cumpara_la", pret: f.pret, tp: f.tp, sl: f.sl,
+      var corp = { actiune: "cumpara_la", pret: f.pret, tp: f.tp, sl: f.sl, trail_pct: f.tpc, trail_activare: f.tac,
                    mod: cump.procent !== null ? "procent" : "suma", valoare: cump.procent !== null ? cump.procent : f.suma };
       if (document.activeElement) document.activeElement.blur();
       trimiteLa(corp, "mesaj-auto").then(function () { cump.procent = 100; cump.valori = {}; }, function () {});
     }
 
     /* ---- istoricul ---- */
-    var SURSA = { tp: "TP", sl: "SL", ordin: "ordin" };
+    var SURSA = { tp: "TP", sl: "SL", ordin: "ordin", trailing: "trailing" };
     function istoric() {
       var s = v.stare, t = r("tranzactii");
       t.textContent = "";

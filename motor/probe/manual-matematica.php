@@ -131,6 +131,57 @@ $r = m_pasMinut($amb, ['t' => 1, 'o' => 100, 'h' => 100, 'l' => 89], $f);
 eq('SL și cumpărare în același minut: doar SL', count($r['evenimente']), 1);
 eq('cumpărarea rămâne pentru minutul următor', $r['stare']['ordin'] !== null, true);
 
+echo "Trailing\n";
+$tp0 = ['usdc' => 0.0, 'zec' => 10.0, 'tp' => null, 'sl' => null, 'ordin' => null,
+        'trail' => ['pct' => 5.0, 'activare' => null, 'varf' => 100.0]];
+eq('pragul: 100 × 0,95 = 95', m_trailStop($tp0['trail']), 95.0, 1e-9);
+$r = m_pasMinut($tp0, ['t' => 1, 'o' => 100, 'h' => 104, 'l' => 96], $f);
+eq('peste prag: nu vinde', count($r['evenimente']), 0);
+eq('vârful urcă la high (104)', $r['stare']['trail']['varf'], 104.0);
+$r = m_pasMinut($r['stare'], ['t' => 2, 'o' => 103, 'h' => 103, 'l' => 98.5], $f);
+eq('sub 104 × 0,95 = 98,8: vinde', $r['evenimente'][0]['fel'] ?? null, 'trailing');
+eq('vinde la prag (98,8)', $r['evenimente'][0]['ordin']['pret'], 98.8, 1e-9);
+eq('trailing: tot ZEC-ul vândut, trailing șters', [$r['stare']['zec'], $r['stare']['trail']], [0.0, null]);
+$r = m_pasMinut($tp0, ['t' => 1, 'o' => 100, 'h' => 120, 'l' => 95.5], $f);
+eq('high nou și low în același minut: judecat pe vârful vechi, nu vinde', count($r['evenimente']), 0);
+eq('… iar vârful devine 120', $r['stare']['trail']['varf'], 120.0);
+$r = m_pasMinut($tp0, ['t' => 1, 'o' => 90, 'h' => 91, 'l' => 89], $f);
+eq('deschidere sub prag: vinde la deschidere (90), mai rău', $r['evenimente'][0]['ordin']['pret'], 90.0);
+$cuSl = $tp0; $cuSl['sl'] = 97.0;
+$r = m_pasMinut($cuSl, ['t' => 1, 'o' => 100, 'h' => 100, 'l' => 94], $f);
+eq('SL 97 peste trailing 95: vinde SL-ul', [$r['evenimente'][0]['fel'], $r['evenimente'][0]['ordin']['pret']], ['sl', 97.0]);
+$cuSl['sl'] = 90.0;
+$r = m_pasMinut($cuSl, ['t' => 1, 'o' => 100, 'h' => 100, 'l' => 94], $f);
+eq('trailing 95 peste SL 90: vinde trailing-ul la 95', [$r['evenimente'][0]['fel'], $r['evenimente'][0]['ordin']['pret']], ['trailing', 95.0]);
+$cuTp = $tp0; $cuTp['tp'] = 110.0;
+$r = m_pasMinut($cuTp, ['t' => 1, 'o' => 100, 'h' => 111, 'l' => 94], $f);
+eq('trailing și TP în același minut: câștigă trailing-ul', $r['evenimente'][0]['fel'], 'trailing');
+$act = $tp0; $act['trail'] = ['pct' => 3.0, 'activare' => 110.0, 'varf' => null];
+eq('neactivat: fără prag', m_trailStop($act['trail']), null);
+$r = m_pasMinut($act, ['t' => 1, 'o' => 100, 'h' => 108, 'l' => 50], $f);
+eq('neactivat: nu vinde orice-ar fi', count($r['evenimente']), 0);
+eq('sub activare: vârful rămâne gol', $r['stare']['trail']['varf'], null);
+$r = m_pasMinut($act, ['t' => 1, 'o' => 108, 'h' => 112, 'l' => 105], $f);
+eq('activare atinsă: vârful = 112, fără vânzare în minutul ăsta', [$r['stare']['trail']['varf'], count($r['evenimente'])], [112.0, 0]);
+$r = m_pasMinut($r['stare'], ['t' => 2, 'o' => 110, 'h' => 110, 'l' => 108], $f);
+eq('apoi 112 × 0,97 = 108,64: vinde', [$r['evenimente'][0]['fel'] ?? null, $r['evenimente'][0]['ordin']['pret'] ?? null], ['trailing', 108.64]);
+$lt = ['usdc' => 1000.0, 'zec' => 0.0, 'tp' => null, 'sl' => null, 'trail' => null,
+       'ordin' => ['tip' => 'limita', 'pret' => 95.0, 'mod' => 'procent', 'valoare' => 100, 'tp' => null, 'sl' => 90.0,
+                   'trail_pct' => 4.0, 'trail_activare' => null]];
+$r = m_pasMinut($lt, ['t' => 1, 'o' => 100, 'h' => 100, 'l' => 94], $f);
+eq('cumpărare cu trailing atașat: pornește de la prețul cumpărării', $r['stare']['trail'], ['pct' => 4.0, 'activare' => null, 'varf' => 95.0]);
+$lt['ordin']['trail_activare'] = 100.0;
+$r = m_pasMinut($lt, ['t' => 1, 'o' => 100, 'h' => 100, 'l' => 94], $f);
+eq('… cu activare peste cumpărare: așteaptă', $r['stare']['trail']['varf'], null);
+eq('m_trailPornit: activare sub preț = pornit', m_trailPornit(2.0, 90.0, 100.0)['varf'], 100.0);
+eq('verificare: 0% refuzat', m_verificaTrail(0.0, null) !== null, true);
+eq('verificare: 60% refuzat', m_verificaTrail(60.0, null) !== null, true);
+eq('verificare: activare fără distanță refuzată', m_verificaTrail(null, 100.0) !== null, true);
+eq('verificare: 3% cu activare 110 e bun', m_verificaTrail(3.0, 110.0), null);
+$fara = $tp0; $fara['zec'] = 0.0;
+$r = m_pasMinut($fara, ['t' => 1, 'o' => 100, 'h' => 100, 'l' => 50], $f);
+eq('fără ZEC, trailing-ul nu face nimic', count($r['evenimente']), 0);
+
 echo "Verificări TP/SL\n";
 eq('TP sub preț: refuzat', m_verificaTpSl(99.0, null, 100.0) !== null, true);
 eq('SL peste preț: refuzat', m_verificaTpSl(null, 101.0, 100.0) !== null, true);

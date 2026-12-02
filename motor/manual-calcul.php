@@ -146,10 +146,48 @@ function m_verificaAtasate(?float $tp, ?float $sl, float $pret): ?string {
     return null;
 }
 
+/* ============================================================= trailing */
+
+/**
+ * Trailing-ul (doar la ieșire, pe poziția long): un stop care urcă după preț.
+ *   $t = ['pct' => distanța în %, 'activare' => preț|null, 'varf' => preț|null]
+ *   activare null = pornește imediat; altfel pornește când prețul urcă la activare
+ *   varf null = încă nepornit; altfel cel mai mare preț de la pornire
+ * Pragul de vânzare = varf × (1 − pct/100). Nu coboară niciodată.
+ */
+function m_trailStop(?array $t): ?float {
+    if ($t === null || $t['varf'] === null) return null;
+    return (float)$t['varf'] * (1 - (float)$t['pct'] / 100);
+}
+
+/** Vârful după un minut cu maximul $h. */
+function m_trailUrca(array $t, float $h): array {
+    if ($t['varf'] === null) {
+        if ($t['activare'] === null || $h >= (float)$t['activare']) $t['varf'] = $h;
+    } else {
+        $t['varf'] = max((float)$t['varf'], $h);
+    }
+    return $t;
+}
+
+/** Trailing-ul pornit la prețul $pret (o cumpărare, sau prețul de când e pus). */
+function m_trailPornit(float $pct, ?float $activare, float $pret): array {
+    return ['pct' => $pct, 'activare' => $activare,
+            'varf' => $activare === null || $pret >= $activare ? $pret : null];
+}
+
+function m_verificaTrail(?float $pct, ?float $activare): ?string {
+    if ($pct === null) return $activare !== null ? 'Activarea are nevoie și de distanța trailing-ului (%).' : null;
+    if (!($pct >= 0.1 && $pct <= 50)) return 'Distanța trailing-ului trebuie să fie între 0,1% și 50%.';
+    if ($activare !== null && !($activare > 0)) return 'Prețul de activare trebuie să fie pozitiv.';
+    return null;
+}
+
 /**
  * Un minut de piață pentru o bancă. Pur: primește starea, întoarce starea nouă și ce s-a executat.
  *
- * $s = ['usdc', 'zec', 'tp'|null, 'sl'|null, 'ordin' => null | ['tip','pret','mod','valoare','tp','sl']]
+ * $s = ['usdc', 'zec', 'tp'|null, 'sl'|null, 'trail' => null|vezi m_trailStop,
+ *       'ordin' => null | ['tip','pret','mod','valoare','tp','sl','trail_pct'?,'trail_activare'?]]
  * $m = lumânarea de 1 minut ['t','o','h','l'] (prețuri de tranzacționare)
  *
  * Ordinea, conservatoare:
@@ -157,24 +195,34 @@ function m_verificaAtasate(?float $tp, ?float $sl, float $pret): ?string {
  *      poate ști care a fost primul, iar presupunerea optimistă dă profituri false);
  *      SL se execută la SL sau mai rău, dacă minutul a deschis deja sub el; TP la TP
  *      sau mai bine, dacă a deschis peste.
+ *      Trailing-ul e un al doilea SL: se vinde la cel mai sus dintre cele două.
+ *      Se judecă pe vârful de dinaintea minutului, abia apoi vârful urcă după
+ *      high: în același minut nu se știe dacă high-ul a venit înaintea low-ului,
+ *      iar presupunerea că da ar vinde pe fitiluri care n-au fost.
  *   2. cumpărarea la preț — doar dacă în minutul ăsta nu s-a vândut nimic. Limita
  *      la preț sau mai bine, stopul la preț sau mai rău. TP / SL atașate devin ale
  *      poziției, verificate abia din minutul următor.
  *
- * @return array ['stare' => $s, 'evenimente' => [['fel' => 'tp'|'sl'|'cumparare'|'anulat', ...]]]
+ * @return array ['stare' => $s, 'evenimente' => [['fel' => 'tp'|'sl'|'trailing'|'cumparare'|'anulat', ...]]]
  */
 function m_pasMinut(array $s, array $m, float $f): array {
     $ev = [];
-    if ($s['zec'] > 0 && ($s['tp'] !== null || $s['sl'] !== null)) {
-        $fel = null; $pret = null;
-        if ($s['sl'] !== null && $m['l'] <= $s['sl'])      { $fel = 'sl'; $pret = min($s['sl'], $m['o']); }
-        elseif ($s['tp'] !== null && $m['h'] >= $s['tp'])  { $fel = 'tp'; $pret = max($s['tp'], $m['o']); }
+    $tr = $s['trail'] ?? null;
+    $s['trail'] = $tr;
+    if ($s['zec'] > 0 && ($s['tp'] !== null || $s['sl'] !== null || $tr !== null)) {
+        $fel = null; $pret = null; $prag = null;
+        $jos = $s['sl']; $felJos = 'sl';
+        $ts = m_trailStop($tr);
+        if ($ts !== null && ($jos === null || $ts > $jos)) { $jos = $ts; $felJos = 'trailing'; }
+        if ($jos !== null && $m['l'] <= $jos)              { $fel = $felJos; $prag = $jos; $pret = min($jos, $m['o']); }
+        elseif ($s['tp'] !== null && $m['h'] >= $s['tp'])  { $fel = 'tp'; $prag = $s['tp']; $pret = max($s['tp'], $m['o']); }
         if ($fel) {
             $o = m_ordin('sell', 'procent', 100, $s['usdc'], $s['zec'], $pret, $pret, $f);
-            $ev[] = ['fel' => $fel, 'prag' => $s[$fel], 'ordin' => $o, 't' => $m['t']];
-            $s['usdc'] = $o['usdc']; $s['zec'] = 0.0; $s['tp'] = null; $s['sl'] = null;
+            $ev[] = ['fel' => $fel, 'prag' => $prag, 'ordin' => $o, 't' => $m['t'], 'trail' => $tr];
+            $s['usdc'] = $o['usdc']; $s['zec'] = 0.0; $s['tp'] = null; $s['sl'] = null; $s['trail'] = null;
             return ['stare' => $s, 'evenimente' => $ev];
         }
+        if ($tr !== null) $s['trail'] = m_trailUrca($tr, (float)$m['h']);
     }
     $c = $s['ordin'] ?? null;
     if ($c) {
@@ -191,6 +239,10 @@ function m_pasMinut(array $s, array $m, float $f): array {
                 $s['usdc'] = $o['usdc']; $s['zec'] = $o['zec'];
                 if ($c['tp'] !== null) $s['tp'] = (float)$c['tp'];
                 if ($c['sl'] !== null) $s['sl'] = (float)$c['sl'];
+                if (($c['trail_pct'] ?? null) !== null) {
+                    $s['trail'] = m_trailPornit((float)$c['trail_pct'],
+                                                $c['trail_activare'] === null ? null : (float)$c['trail_activare'], $pret);
+                }
             }
         }
     }

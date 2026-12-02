@@ -6,12 +6,13 @@
  *   GET  ?banca=N                       -> soldurile, poziția, TP/SL, ordinul activ, istoricul,
  *                                          plus scorul ambelor bănci (`intrecere`)
  *   POST {banca, actiune:'piata',      parte:'buy'|'sell', mod:'procent'|'suma', valoare, nota?}
- *   POST {banca, actiune:'tpsl',       tp:pret|null, sl:pret|null}
- *   POST {banca, actiune:'cumpara_la', pret, mod, valoare, tp?, sl?, nota?}
+ *   POST {banca, actiune:'tpsl',       tp:pret|null, sl:pret|null, trail_pct:%|null, trail_activare:pret|null}
+ *        (o cheie lipsă = șters, ca la TP/SL)
+ *   POST {banca, actiune:'cumpara_la', pret, mod, valoare, tp?, sl?, trail_pct?, trail_activare?, nota?}
  *   POST {banca, actiune:'anuleaza'}   -> retrage cumpărarea la preț
  *
  * Ordinele „la piață” le execută API-ul pe loc, la prețul luat de server de la
- * Binance (ask la cumpărare, bid la vânzare). TP, SL și cumpărarea la preț doar se
+ * Binance (ask la cumpărare, bid la vânzare). TP, SL, trailing-ul și cumpărarea la preț doar se
  * ÎNREGISTREAZĂ aici; le execută `motor/manual.php`, din cron, la fiecare minut.
  *
  * Fiecare bancă are un singur stăpân: banca 4 se scrie doar din contul `cristi`,
@@ -85,6 +86,7 @@ function m_stare(PDO $pdo, int $banca): array {
     foreach ($st as $o) {
         $x = ['id' => (int)$o['id'], 'stare' => $o['stare'], 'tip' => $o['tip'], 'pret' => (float)$o['pret'],
               'mod' => $o['mod_suma'], 'valoare' => (float)$o['valoare'], 'tp' => m_fl($o['tp']), 'sl' => m_fl($o['sl']),
+              'trail_pct' => m_fl($o['trail_pct']), 'trail_activare' => m_fl($o['trail_activare']),
               'nota' => $o['nota'], 'creat' => (int)$o['creat_la'],
               'incheiat' => $o['incheiat_la'] === null ? null : (int)$o['incheiat_la'], 'motiv' => $o['motiv']];
         if ($o['stare'] === 'activ' && !$activ) $activ = $x; else $inchise[] = $x;
@@ -105,6 +107,10 @@ function m_stare(PDO $pdo, int $banca): array {
             'usdc' => (float)$b['usdc'], 'zec' => (float)$b['zec'],
             'initial' => (float)$b['capital_initial'], 'pornita' => (int)$b['pornita_la'],
             'tp' => m_fl($b['tp']), 'sl' => m_fl($b['sl']),
+            'trail' => $b['trail_pct'] === null ? null : [
+                'pct' => (float)$b['trail_pct'], 'activare' => m_fl($b['trail_activare']),
+                'varf' => m_fl($b['trail_varf']),
+                'prag' => m_trailStop(['pct' => (float)$b['trail_pct'], 'varf' => m_fl($b['trail_varf'])])],
             'verificat_pana' => $b['verificat_pana'] === null ? null : (int)$b['verificat_pana'],
         ],
         'pozitie'     => ['cost' => $poz['cost'], 'pret_mediu' => $poz['pret_mediu'], 'realizat' => $poz['realizat']],
@@ -142,6 +148,17 @@ function m_pretOptional(array $in, string $k): ?float {
     return (float)$in[$k];
 }
 
+/** Distanța trailing-ului, în %: lipsă / gol / null = fără trailing. */
+function m_procentOptional(array $in, string $k): ?float {
+    if (!array_key_exists($k, $in) || $in[$k] === null || $in[$k] === '') return null;
+    if (!is_numeric($in[$k])) eroare('Distanța trailing-ului trebuie să fie un număr (%).');
+    return (float)$in[$k];
+}
+
+function m_trailText(float $pct, ?float $activare): string {
+    return 'trailing ' . m_procentText($pct) . ($activare !== null ? ' de la ' . m_nr($activare) : '');
+}
+
 function m_nota(array $in): ?string {
     $n = trim((string)($in['nota'] ?? ''));
     return $n === '' ? null : mb_substr($n, 0, 500);
@@ -175,7 +192,7 @@ try {
     // Rândul băncii se blochează: două click-uri rapide, sau un click și executorul din
     // cron, nu pot folosi același sold de două ori.
     $blocare = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
-    $st = $pdo->prepare("SELECT usdc, zec, tp, sl FROM m_banci WHERE id = ?" . $blocare);
+    $st = $pdo->prepare("SELECT usdc, zec, tp, sl, trail_pct, trail_activare, trail_varf FROM m_banci WHERE id = ?" . $blocare);
     $st->execute([$banca]);
     $b = $st->fetch();
     if (!$b) { $pdo->rollBack(); eroare('Banca nu există încă — rulează migrația.', 500); }
@@ -196,25 +213,48 @@ try {
         // fără ZEC nu mai e poziție: TP și SL nu mai au ce păzi
         $golit = $o['zec'] <= 0;
         $pdo->prepare("UPDATE m_banci SET usdc = ?, zec = ?, actualizat_la = ?"
-                      . ($golit ? ", tp = NULL, sl = NULL, tpsl_de_la = NULL" : "") . " WHERE id = ?")
+                      . ($golit ? ", tp = NULL, sl = NULL, trail_pct = NULL, trail_activare = NULL, trail_varf = NULL, tpsl_de_la = NULL" : "")
+                      . " WHERE id = ?")
             ->execute([m_dec($o['usdc']), m_dec($o['zec']), $acum, $banca]);
         $mesaj = ($o['parte'] === 'buy' ? 'Cumpărat ' : 'Vândut ') . number_format($o['cantitate'], 4, ',', '.')
                . ' ZEC la ' . m_nr($o['pret']) . ' · comision ' . m_nr($o['comision']) . ' USDC'
-               . ($golit && ($b['tp'] !== null || $b['sl'] !== null) ? ' · TP/SL șterse, poziția e închisă' : '');
+               . ($golit && ($b['tp'] !== null || $b['sl'] !== null || $b['trail_pct'] !== null) ? ' · TP/SL/trailing șterse, poziția e închisă' : '');
     }
 
     if ($actiune === 'tpsl') {
         $tp = m_pretOptional($in, 'tp'); $sl = m_pretOptional($in, 'sl');
-        if (($tp !== null || $sl !== null) && !($zec > 0)) $nu('Nu ai ZEC: TP și SL se pun pe o poziție deschisă.');
+        $tpc = m_procentOptional($in, 'trail_pct'); $tac = m_pretOptional($in, 'trail_activare');
+        if (($tp !== null || $sl !== null || $tpc !== null) && !($zec > 0)) $nu('Nu ai ZEC: TP, SL și trailing-ul se pun pe o poziție deschisă.');
+        if ($e = m_verificaTrail($tpc, $tac)) $nu($e);
+        // Trailing: cu aceeași activare, vârful de până acum rămâne (doar distanța se
+        // schimbă); altfel pornește de la prețul de vânzare de acum.
+        $trail = null; $trailNou = false;
+        if ($tpc !== null) {
+            $vechi = $b['trail_pct'] !== null ? ['pct' => (float)$b['trail_pct'], 'activare' => m_fl($b['trail_activare']),
+                                                 'varf' => m_fl($b['trail_varf'])] : null;
+            $aceeasiActivare = $vechi !== null && (($vechi['activare'] === null && $tac === null)
+                               || ($vechi['activare'] !== null && $tac !== null && abs($vechi['activare'] - $tac) < 1e-9));
+            $trail = $aceeasiActivare ? ['pct' => $tpc, 'activare' => $tac, 'varf' => $vechi['varf']]
+                                      : m_trailPornit($tpc, $tac, $carte['bid']);
+            $trailNou = !$aceeasiActivare || abs($vechi['pct'] - $tpc) > 1e-9;
+            $prag = m_trailStop($trail);
+            if ($trailNou && $prag !== null && $prag >= $carte['bid']) {
+                $nu('Trailing-ul ar avea pragul la ' . m_nr($prag) . ', peste prețul de acum (' . m_nr($carte['bid']) . '): s-ar vinde imediat.');
+            }
+        }
         // un prag neschimbat nu se reverifică: poate prețul a trecut între timp aproape de el
         $tpNou = $tp !== null && ($b['tp'] === null || abs($tp - (float)$b['tp']) > 1e-9) ? $tp : null;
         $slNou = $sl !== null && ($b['sl'] === null || abs($sl - (float)$b['sl']) > 1e-9) ? $sl : null;
         if ($e = m_verificaTpSl($tpNou, $slNou, $carte['bid'])) $nu($e);
         if ($tp !== null && $sl !== null && $sl >= $tp) $nu('Stop loss trebuie să fie sub take profit.');
-        $pdo->prepare("UPDATE m_banci SET tp = ?, sl = ?, tpsl_de_la = ?, actualizat_la = ? WHERE id = ?")
-            ->execute([m_decN($tp), m_decN($sl), $tp === null && $sl === null ? null : $acum, $acum, $banca]);
-        $mesaj = $tp === null && $sl === null ? 'TP și SL șterse.'
-               : 'Salvat: ' . ($tp !== null ? 'TP ' . m_nr($tp) : 'fără TP') . ' · ' . ($sl !== null ? 'SL ' . m_nr($sl) : 'fără SL') . '.';
+        $nimic = $tp === null && $sl === null && $trail === null;
+        $pdo->prepare("UPDATE m_banci SET tp = ?, sl = ?, trail_pct = ?, trail_activare = ?, trail_varf = ?,
+                       tpsl_de_la = ?, actualizat_la = ? WHERE id = ?")
+            ->execute([m_decN($tp), m_decN($sl), $trail === null ? null : m_dec($trail['pct'], 3),
+                       m_decN($trail['activare'] ?? null), m_decN($trail['varf'] ?? null), $nimic ? null : $acum, $acum, $banca]);
+        $mesaj = $nimic ? 'TP, SL și trailing șterse.'
+               : 'Salvat: ' . ($tp !== null ? 'TP ' . m_nr($tp) : 'fără TP') . ' · ' . ($sl !== null ? 'SL ' . m_nr($sl) : 'fără SL')
+                 . ' · ' . ($trail !== null ? m_trailText($trail['pct'], $trail['activare']) : 'fără trailing') . '.';
     }
 
     if ($actiune === 'cumpara_la') {
@@ -227,14 +267,18 @@ try {
         if (!$proba['ok']) $nu($proba['eroare']);
         $tp = m_pretOptional($in, 'tp'); $sl = m_pretOptional($in, 'sl');
         if ($e = m_verificaAtasate($tp, $sl, $pret)) $nu($e);
+        $tpc = m_procentOptional($in, 'trail_pct'); $tac = m_pretOptional($in, 'trail_activare');
+        if ($e = m_verificaTrail($tpc, $tac)) $nu($e);
         $tip = m_tipCumparare($pret, $carte['ask']);
         $pdo->prepare("UPDATE m_ordine SET stare = 'anulat', incheiat_la = ?, motiv = 'înlocuit cu un ordin nou'
                        WHERE banca_id = ? AND stare = 'activ'")->execute([$acum, $banca]);
-        $pdo->prepare("INSERT INTO m_ordine (banca_id, stare, tip, pret, mod_suma, valoare, tp, sl, nota, creat_la)
-                       VALUES (?, 'activ', ?, ?, ?, ?, ?, ?, ?, ?)")
-            ->execute([$banca, $tip, m_dec($pret, 8), $mod, m_dec($valoare), m_decN($tp), m_decN($sl), m_nota($in), $acum]);
+        $pdo->prepare("INSERT INTO m_ordine (banca_id, stare, tip, pret, mod_suma, valoare, tp, sl, trail_pct, trail_activare, nota, creat_la)
+                       VALUES (?, 'activ', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+            ->execute([$banca, $tip, m_dec($pret, 8), $mod, m_dec($valoare), m_decN($tp), m_decN($sl),
+                       $tpc === null ? null : m_dec($tpc, 3), m_decN($tac), m_nota($in), $acum]);
         $mesaj = 'Ordin plasat: cumpără ' . ($mod === 'procent' ? m_procentText($valoare) . ' din USDC' : m_nr($valoare) . ' USDC')
-               . ($tip === 'limita' ? ' dacă prețul scade la ' : ' dacă prețul urcă la ') . m_nr($pret) . '.';
+               . ($tip === 'limita' ? ' dacă prețul scade la ' : ' dacă prețul urcă la ') . m_nr($pret)
+               . ($tpc !== null ? ', cu ' . m_trailText($tpc, $tac) : '') . '.';
     }
 
     if ($actiune === 'anuleaza') {
@@ -253,7 +297,7 @@ try {
     if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
     error_log('autobot manual: ' . $e->getMessage());
     if ($e->getCode() === '42S02' || $e->getCode() === '42S22') {
-        eroare('Tabelele băncilor manuale nu sunt la zi — rulează migrația 2026-12-02-doua-banci-tp-sl.sql.', 500);
+        eroare('Tabelele băncilor manuale nu sunt la zi — rulează migrația 2026-12-02-trailing.sql.', 500);
     }
     eroare('Eroare la baza de date. Nimic nu s-a schimbat.', 500);
 }

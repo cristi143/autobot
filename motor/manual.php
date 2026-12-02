@@ -3,7 +3,7 @@
  * Executorul băncilor manuale — rulează din cron, la fiecare minut.
  *
  * Execută ce au cerut oamenii (Cristi) și Claude din pagină / API:
- * take profit, stop loss și cumpărarea la preț. Nu ia nicio decizie proprie.
+ * take profit, stop loss, trailing și cumpărarea la preț. Nu ia nicio decizie proprie.
  *
  * O RULARE:
  *   1. pentru fiecare bancă, de la ultimul minut verificat (`verificat_pana`)
@@ -94,11 +94,13 @@ foreach ($banci as $bRand) {
     $st->execute([$id]);
     $o = $st->fetch() ?: null;
 
-    $s = ['usdc' => (float)$b['usdc'], 'zec' => (float)$b['zec'],
-          'tp' => $b['tp'] === null ? null : (float)$b['tp'], 'sl' => $b['sl'] === null ? null : (float)$b['sl'],
+    $fl = fn($x) => $x === null ? null : (float)$x;
+    $s = ['usdc' => (float)$b['usdc'], 'zec' => (float)$b['zec'], 'tp' => $fl($b['tp']), 'sl' => $fl($b['sl']),
+          'trail' => $b['trail_pct'] === null ? null
+                   : ['pct' => (float)$b['trail_pct'], 'activare' => $fl($b['trail_activare']), 'varf' => $fl($b['trail_varf'])],
           'ordin' => $o ? ['tip' => $o['tip'], 'pret' => (float)$o['pret'], 'mod' => $o['mod_suma'],
-                           'valoare' => (float)$o['valoare'], 'tp' => $o['tp'] === null ? null : (float)$o['tp'],
-                           'sl' => $o['sl'] === null ? null : (float)$o['sl']] : null];
+                           'valoare' => (float)$o['valoare'], 'tp' => $fl($o['tp']), 'sl' => $fl($o['sl']),
+                           'trail_pct' => $fl($o['trail_pct']), 'trail_activare' => $fl($o['trail_activare'])] : null];
     $tpslDeLa = $b['tpsl_de_la'] === null ? 0 : sus((int)$b['tpsl_de_la']);
     $ordinDeLa = $o ? sus((int)$o['creat_la']) : 0;
     $schimbat = false; $ultim = $verificat;
@@ -108,14 +110,15 @@ foreach ($banci as $bRand) {
         $ultim = $m['t'];
         // ce e pus după începutul minutului nu se judecă pe minutul ăsta
         $intrare = $s;
-        if ($m['t'] < $tpslDeLa)  { $intrare['tp'] = null; $intrare['sl'] = null; }
+        if ($m['t'] < $tpslDeLa)  { $intrare['tp'] = null; $intrare['sl'] = null; $intrare['trail'] = null; }
         if ($m['t'] < $ordinDeLa) { $intrare['ordin'] = null; }
         $r = m_pasMinut($intrare, $m, $f);
-        if (!$r['evenimente']) continue;
         $n = $r['stare'];
-        if ($m['t'] < $tpslDeLa)  { $n['tp'] = $s['tp']; $n['sl'] = $s['sl']; }
+        if ($m['t'] < $tpslDeLa)  { $n['tp'] = $s['tp']; $n['sl'] = $s['sl']; $n['trail'] = $s['trail']; }
         if ($m['t'] < $ordinDeLa) { $n['ordin'] = $s['ordin']; }
-        $s = $n; $schimbat = true;
+        $s = $n;                                         // vârful trailing-ului urcă și fără tranzacții
+        if (!$r['evenimente']) continue;
+        $schimbat = true;
         $moment = $m['t'] + MIN_MS - 1;                                  // sfârșitul minutului
 
         foreach ($r['evenimente'] as $e) {
@@ -129,7 +132,10 @@ foreach ($banci as $bRand) {
             $sursa = $e['fel'] === 'cumparare' ? 'ordin' : $e['fel'];
             $cerere = $e['fel'] === 'cumparare'
                 ? ($o['tip'] === 'limita' ? 'Limită ' : 'Stop ') . m_nr((float)$o['pret']) . ' · ' . $x['cerere']
-                : strtoupper($e['fel']) . ' ' . m_nr((float)$e['prag']);
+                : ($e['fel'] === 'trailing'
+                    ? 'Trailing ' . m_procentText((float)$e['trail']['pct']) . ' · vârf ' . m_nr((float)$e['trail']['varf'])
+                      . ' · prag ' . m_nr((float)$e['prag'])
+                    : strtoupper($e['fel']) . ' ' . m_nr((float)$e['prag']));
             $pdo->prepare("INSERT INTO m_tranzactii
                 (banca_id, moment, parte, sursa, cantitate, pret, valoare, comision, usdc_dupa, zec_dupa, bid, ask, cerere, nota)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
@@ -139,19 +145,20 @@ foreach ($banci as $bRand) {
             if ($e['fel'] === 'cumparare') {
                 $pdo->prepare("UPDATE m_ordine SET stare = 'executat', incheiat_la = ?, tranzactie_id = ? WHERE id = ?")
                     ->execute([$moment, (int)$pdo->lastInsertId(), $o['id']]);
-                if ($s['tp'] !== null || $s['sl'] !== null) $tpslDeLa = $m['t'] + MIN_MS;   // din minutul următor
+                if ($s['tp'] !== null || $s['sl'] !== null || $s['trail'] !== null) $tpslDeLa = $m['t'] + MIN_MS;   // din minutul următor
                 $o = null; $ordinDeLa = 0;
             }
             spune("banca $id: {$e['fel']} " . number_format($x['cantitate'], 4) . " ZEC la {$x['pret']}");
         }
     }
 
-    $sql = "UPDATE m_banci SET verificat_pana = ?";
-    $par = [$ultim];
+    $t = $s['trail'];
+    $sql = "UPDATE m_banci SET verificat_pana = ?, trail_pct = ?, trail_activare = ?, trail_varf = ?";
+    $par = [$ultim, $t === null ? null : dec($t['pct'], 3), $t === null ? null : decN($t['activare']), $t === null ? null : decN($t['varf'])];
     if ($schimbat) {
         $sql .= ", usdc = ?, zec = ?, tp = ?, sl = ?, tpsl_de_la = ?, actualizat_la = ?";
         array_push($par, dec($s['usdc']), dec($s['zec']), decN($s['tp']), decN($s['sl']),
-                   $s['tp'] === null && $s['sl'] === null ? null : max((int)($b['tpsl_de_la'] ?? 0), $tpslDeLa), $acum);
+                   $s['tp'] === null && $s['sl'] === null && $t === null ? null : max((int)($b['tpsl_de_la'] ?? 0), $tpslDeLa), $acum);
     }
     $par[] = $id;
     $pdo->prepare("$sql WHERE id = ?")->execute($par);

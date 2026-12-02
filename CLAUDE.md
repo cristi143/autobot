@@ -60,6 +60,11 @@ Arhivă, doar de citit (`M_ARHIVA`): 1 = proba din 01.12, 2 și 3 = întrecerea 
   (sub preț) / stop (peste), pe lumânări de 1 minut închise. SL înaintea TP în același
   minut; SL la prag sau mai rău, TP la prag sau mai bine. Un ordin se judecă doar pe
   minutele de după ce a fost pus.
+- **Trailing** (din 02.12.2026, migrația `2026-12-02-trailing.sql`): doar la ieșire,
+  un stop la X% sub vârf (`trail_pct`, `trail_varf`), pornit imediat sau de la un
+  preț (`trail_activare`); se poate atașa și cumpărării la preț. E un al doilea SL:
+  se vinde la cel mai sus dintre SL și pragul trailing-ului. Se judecă pe vârful de
+  dinaintea minutului, apoi vârful urcă după high (fără vânzări pe fitiluri ghicite).
 - Calcule pure în `motor/manual-calcul.php` (folosite și de API), probă
   `motor/probe/manual-matematica.php` (68).
 - În capul ambelor taburi: prețul curent ZECUSDC (ticker/24hr Binance, la 3 s); scorul întrecerii a fost scos (02.12.2026), API-ul încă trimite `intrecere`.
