@@ -9,7 +9,7 @@
 
   /* Se schimbă LA FIECARE modificare din public/. `api/bot.php` o citește de pe
      disc, iar pagina compară: diferite = browserul rulează cod vechi din cache. */
-  var VERSIUNE = "2026-12-02-pret-zec";
+  var VERSIUNE = "2026-12-02-login";
 
   var REGULI = {
     A: "50% crypto (1/6 pe monedă), reechilibrare la abatere peste 5%",
@@ -67,7 +67,10 @@
 
   function ceruStarea() {
     fetch("/api/bot.php", { cache: "no-store" })
-      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (r.status === 401) { location.href = "/login.php"; return new Promise(function () {}); }
+        return r.json();
+      })
       .then(function (d) {
         if (!d || !d.ok) throw new Error(d && d.eroare ? d.eroare : "răspuns neașteptat");
         date = d;

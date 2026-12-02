@@ -17,27 +17,24 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 # funcțională, ca un semn de carte să nu dea în gol.
 RedirectMatch 301 ^/unealta/?$ /
 
-# Parola (din 01.12.2026).
+# Conturile (din 02.12.2026): login propriu, în PHP — vezi api/_cont.php.
 #
-# Utilizatorul și parola se creează din cPanel → Directory Privacy, care scrie
-# fișierul de mai jos în afara webului (deploy-ul nu-l atinge). Liniile stau
-# AICI, în git, pentru că Directory Privacy le scrie în .htaccess-ul din document
-# root — exact fișierul pe care deploy-ul îl suprascrie. Doar din cPanel, parola
-# ar dispărea tăcut la primul deploy.
+# Parola HTTP Basic din cPanel (Directory Privacy), pusă pe 01.12.2026, a fost
+# scoasă: cerea parola într-o fereastră a browserului și nu ținea minte nimic.
+# Acum index.php dă pagina doar cuiva intrat în cont, iar API-urile răspund 401.
 #
-# Excepția pentru .well-known: acolo verifică AutoSSL domeniul. Cu parolă și pe
-# el, certificatul nu se mai reînnoiește.
-AuthType Basic
-AuthName "autobot"
-AuthUserFile "/home/marcelpa/.htpasswds/autobot.dunitru.ro/passwd"
-Require valid-user
-SetEnvIf Request_URI "^/\.well-known/" fara_parola
-Order Deny,Allow
-Deny from all
-Allow from env=fara_parola
-Satisfy Any
+# Antetul Authorization trebuie trecut explicit către PHP: scripturile (curl
+# --netrc) se pot recunoaște și cu nume + parolă, verificate în baza de date.
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
-DirectoryIndex index.html
+# Ce nu se cere direct: pagina fără poartă, piesele interne ale API-ului, marcajul de deploy.
+<FilesMatch "^(pagina\.html|_.*\.php|\.autobot)$">
+    Order Allow,Deny
+    Deny from all
+</FilesMatch>
+
+DirectoryIndex index.php
 Options -Indexes
 
 AddType application/json .json

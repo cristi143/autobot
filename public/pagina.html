@@ -8,6 +8,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/bot.css">
 <link rel="stylesheet" href="/lucru.css">
+<link rel="stylesheet" href="/cont.css">
 </head>
 <body>
 
@@ -17,9 +18,17 @@
     <span class="eticheta doar-banci">BTC · ETH · ZEC</span>
     <span class="eticheta doar-banci">1h</span>
   </div>
-  <div class="ora-zona doar-banci">
-    <span class="mic">ultima oră judecată</span>
-    <span class="ora" id="ultima-ora">—</span>
+  <div class="dreapta">
+    <div class="ora-zona doar-banci">
+      <span class="mic">ultima oră judecată</span>
+      <span class="ora" id="ultima-ora">—</span>
+    </div>
+    <!-- {{UTILIZATOR}} îl pune index.php, care servește pagina asta doar cuiva intrat în cont -->
+    <div class="cont-bara">
+      <span class="cont-nume">{{UTILIZATOR}}</span>
+      <a href="/parola.php">Parola</a>
+      <button type="button" id="iesire">Ieși</button>
+    </div>
   </div>
 </header>
 

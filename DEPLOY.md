@@ -87,24 +87,35 @@ cd /home/marcelpa/repositories/autobot; { date; git fetch origin; git merge --ff
 
 ---
 
-## 2.1 Parola — ACTIVĂ din 01.12.2026
+## 2.1 Conturile — login propriu din 02.12.2026
 
-Autentificare HTTP Basic pe tot site-ul, cerută de utilizator pe 01.12.2026.
+Pe 01.12.2026 s-a pus parolă HTTP Basic (cPanel → Directory Privacy). A doua zi a
+fost înlocuită, la cererea utilizatorului, cu un login propriu: fereastra
+browserului cerea parola des și nu ținea minte nimic.
 
-- **Utilizatorul și parola** se gestionează din cPanel → *Directory Privacy* →
-  folderul `autobot.dunitru.ro`. cPanel ține fișierul cu parola în
-  `/home/marcelpa/.htpasswds/autobot.dunitru.ro/passwd`, în afara webului, unde
-  deploy-ul nu ajunge. Schimbarea parolei se face tot de acolo, fără deploy.
-- **Liniile `AuthType` / `AuthUserFile` / `Require` stau în `public/.htaccess`, în
-  git.** Directory Privacy le scrie în `.htaccess`-ul din document root, adică exact
-  fișierul pe care deploy-ul îl suprascrie. Doar din cPanel, parola ar dispărea
-  tăcut la primul deploy.
-- **`/.well-known/` rămâne fără parolă** — acolo verifică AutoSSL domeniul; cu
-  parolă și pe el, certificatul nu se mai reînnoiește.
-- Motorul nu e afectat: rulează din cron, din linia de comandă, și vorbește doar cu
-  Binance.
-- Dacă `AuthUserFile` arată spre un fișier care nu există, site-ul dă eroare 500 la
-  login. Calea trebuie să fie exact cea scrisă de Directory Privacy.
+- **Poarta:** `public/index.php` dă `pagina.html` doar cuiva intrat în cont, altfel
+  trimite la `/login.php`. `pagina.html` și `api/_*.php` sunt interzise direct din
+  `.htaccess`. API-urile (`bot.php`, `manual.php`) răspund 401, iar pagina trimite
+  atunci la login.
+- **Cod:** `public/api/_cont.php` (sesiune, „ține-mă minte”, verificarea parolei,
+  limita de încercări). Pagini: `login.php`, `parola.php` (schimbarea parolei).
+  Ieșirea: `POST /api/cont.php` cu antetul `X-Autobot-Ordin: 1`.
+- **Ține-mă minte = 30 de zile**, prelungit la fiecare folosire. Cookie
+  `autobot_tine` = „selector:validator”; în baza de date stă doar sha256 al
+  validatorului. Schimbarea parolei scoate toate celelalte dispozitive.
+- **10 parole greșite în 15 minute de pe un IP** = pauză până trec 15 minute.
+- **Scripturile** (curl-ul lui Claude) trimit nume + parolă în antetul
+  `Authorization: Basic`, verificat în aceeași tabelă. Serverul nu cere niciodată
+  Basic, deci browserul nu mai deschide fereastra. `.htaccess` trece antetul spre PHP.
+- **Tabele:** `c_utilizatori`, `c_tine_minte`, `c_incercari` (migrația
+  `2026-12-02-conturi.sql`). **Utilizatorii nu sunt în git** — repo-ul e public;
+  se adaugă cu un `INSERT` rulat o dată din phpMyAdmin, cu hash-ul `password_hash()`.
+  Un utilizator nou: același `INSERT`, cu un hash generat local
+  (`php -r 'echo password_hash("parola", PASSWORD_DEFAULT);'`).
+- **Paza din `.cpanel.yml`:** golirea document root-ului se oprește dacă găsește
+  `index.php` fără marcajul `.autobot` — înainte, orice `index.php` o oprea.
+- Fișierul vechi de parole din cPanel
+  (`/home/marcelpa/.htpasswds/autobot.dunitru.ro/passwd`) nu mai e folosit.
 
 ---
 
@@ -151,8 +162,10 @@ autobot/
 │   ├── manual-calcul.php    calculele băncilor manuale (și pentru API)
 │   └── probe/               bot-matematica.php · bot-echivalenta.php · zec-matematica.php · zec-echivalenta.php
 └── public/              → document root
-    ├── index.html · bot.js · bot.css · lucru.js · lucru.css (taburile + băncile manuale)
-    ├── api/             _comun.php · bot.php (doar citire) · manual.php (băncile manuale)
+    ├── index.php            poarta: pagina.html doar după login
+    ├── pagina.html · bot.js · bot.css · lucru.js · lucru.css (taburile + băncile manuale)
+    ├── login.php · parola.php · cont.css   intrarea în cont, schimbarea parolei
+    ├── api/             _comun.php · _cont.php (conturile) · bot.php (doar citire) · manual.php (băncile manuale) · cont.php (ieșirea)
     └── favicon.svg, robots.txt, .htaccess
 ```
 

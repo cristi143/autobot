@@ -14,7 +14,7 @@ se citesc rezultatele — și **`docs/plan-bot-zec.md`** pentru băncile D, E, F
 
 | Piesă | Unde |
 |---|---|
-| Pagina | `public/index.html` · `bot.js` · `bot.css` · `lucru.js` · `lucru.css` |
+| Pagina | `public/index.php` (poarta) → `pagina.html` · `bot.js` · `bot.css` · `lucru.js` · `lucru.css` |
 | Executor bănci manuale | `motor/manual.php`, cron **la fiecare minut** |
 | API (doar GET) | `public/api/bot.php` · `_comun.php` |
 | Motor | `motor/bot.php`, cron **orar, la minutul 2** |
@@ -52,8 +52,8 @@ aceeași clipă (banca 2 = Cristi, 3 = Claude; 1 = proba din 01.12, arhivă).
   și `2026-12-02-doua-banci-tp-sl.sql`.
 - API `public/api/manual.php`: GET `?banca=N`; POST `actiune` = `piata` (pe loc, la
   bid/ask luat de server), `tpsl`, `cumpara_la`, `anuleaza`. Antet obligatoriu
-  `X-Autobot-Ordin: 1`. Stăpânul băncii după utilizatorul HTTP Basic (2 = oricine în
-  afară de `claude`; 1 și 3 = doar `claude`), dacă serverul îl transmite.
+  `X-Autobot-Ordin: 1`. Stăpânul băncii = contul din care vine cererea (2 = `cristi`; 1 și 3 =
+  `claude`); citirea cere doar un cont.
 - **Executorul** `motor/manual.php`, cron la fiecare minut: TP, SL, cumpărare limită
   (sub preț) / stop (peste), pe lumânări de 1 minut închise. SL înaintea TP în același
   minut; SL la prag sau mai rău, TP la prag sau mai bine. Un ordin se judecă doar pe
@@ -127,11 +127,13 @@ Detaliile în `docs/plan-bot.md` — **nu le reinventa.**
 - **Lista de Cron Jobs e comună pe tot contul cPanel.** Citește comanda întreagă
   înainte de Delete (s-a șters odată motorul greșit).
 
-## Parola — activă din 01.12.2026
+## Conturile — login propriu din 02.12.2026
 
-HTTP Basic pe tot site-ul (cerută de utilizator), cu excepție pentru `/.well-known/`.
-Liniile stau în `public/.htaccess`; utilizatorul și parola, în cPanel → Directory
-Privacy. Detalii și capcana de la deploy: `DEPLOY.md` §2.1. Înainte de bani reali
+Înlocuiește parola HTTP Basic din 01.12. Conturi `cristi` și `claude` în
+`c_utilizatori`; „ține-mă minte” 30 de zile; `/login.php`, `/parola.php`, ieșirea
+din bara de sus. Proprietarul băncii manuale = numele contului. Claude (curl
+--netrc) trimite Basic, verificat în aceeași tabelă. **Hash-urile parolelor nu
+intră în git** (repo public). Detalii: `DEPLOY.md` §2.1. Înainte de bani reali
 sau chei API pe server, utilizatorul tot vrea să fie întrebat.
 
 ## Context vecin

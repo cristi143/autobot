@@ -13,14 +13,15 @@
  * Binance (ask la cumpărare, bid la vânzare). TP, SL și cumpărarea la preț doar se
  * ÎNREGISTREAZĂ aici; le execută `motor/manual.php`, din cron, la fiecare minut.
  *
- * Fiecare bancă are un singur stăpân: banca 2 se scrie doar din contul lui Cristi,
- * 1 și 3 doar din contul `claude` (utilizatorii HTTP Basic ai site-ului). Dacă
- * serverul nu transmite utilizatorul, separarea rămâne doar cea din pagină.
+ * Fiecare bancă are un singur stăpân: banca 2 se scrie doar din contul `cristi`,
+ * 1 și 3 doar din contul `claude` (conturile site-ului, api/_cont.php). Citirea
+ * cere doar un cont oarecare.
  * Antetul X-Autobot-Ordin oprește formularele de pe alte site-uri.
  */
 
 declare(strict_types=1);
-require __DIR__ . '/_comun.php';
+require __DIR__ . '/_cont.php';
+$m_cont = cont_cereApi();
 
 /* Calculele stau lângă executor, ca amândoi să folosească aceeași copie. După
    deploy, motorul e în /home/marcelpa/autobot-motor/; în repo, e alături. */
@@ -39,20 +40,10 @@ function m_decN(?float $x, int $z = 8): ?string { return $x === null ? null : m_
 function m_fl($x): ?float { return $x === null ? null : (float)$x; }
 function m_comision(): float { return (float)(config()['reguli']['comision_o_parte'] ?? 0.075); }
 
-/** Utilizatorul HTTP Basic, dacă serverul îl transmite. */
-function m_utilizator(): ?string {
-    foreach (['PHP_AUTH_USER', 'REMOTE_USER', 'REDIRECT_REMOTE_USER'] as $k) {
-        if (!empty($_SERVER[$k])) return (string)$_SERVER[$k];
-    }
-    return null;
-}
+/** Numele contului din care vine cererea. */
+function m_utilizator(): string { return $GLOBALS['m_cont']['nume']; }
 
-function m_poateScrie(int $banca): bool {
-    $u = m_utilizator();
-    if ($u === null) return true;                       // nu putem ști: rămâne separarea din pagină
-    $claude = strtolower($u) === 'claude';
-    return M_STAPAN[$banca] === 'claude' ? $claude : !$claude;
-}
+function m_poateScrie(int $banca): bool { return M_STAPAN[$banca] === strtolower(m_utilizator()); }
 
 function m_banca(): int {
     $b = (int)($_GET['banca'] ?? 0);

@@ -1,0 +1,28 @@
+/* Paginile de cont (intrare, schimbarea parolei). Culorile vin din bot.css, câmpurile din lucru.css. */
+
+.pagina-cont { min-height: 100vh; display: grid; place-items: center; padding: 1.25rem; }
+.cont-cutie { width: 100%; max-width: 380px; }
+.cont-marca { font-weight: 700; font-size: 0.9rem; color: var(--muted); margin-bottom: 0.9rem; }
+.cont-titlu { margin: 0 0 1.1rem; font-size: 1.35rem; font-weight: 650; letter-spacing: -0.02em; }
+.cont-forma { display: flex; flex-direction: column; gap: 0.4rem; }
+.cont-forma .m-camp { margin: 0 0 0.6rem; }
+.cont-forma .m-camp input { font-size: 1.05rem; }
+.cont-forma .m-mesaj { margin: 0.2rem 0 0.4rem; }
+.cont-forma .m-buton { margin-top: 0.4rem; }
+.cont-bifa { display: flex; align-items: center; gap: 0.55rem; margin: 0.15rem 0 0.5rem; font-size: 0.9rem; cursor: pointer; }
+.cont-bifa input { width: 1.05rem; height: 1.05rem; accent-color: var(--sus); margin: 0; }
+.cont-nota { margin: 1rem 0 0; font-size: 0.78rem; color: var(--muted); }
+.cont-nota.sus { margin: -0.6rem 0 1rem; }
+.cont-nota a { color: inherit; }
+.cont-indiciu { font-weight: 400; }
+.cont-link { display: block; text-align: center; text-decoration: none; margin-top: 0.6rem; }
+
+/* contul, în bara de sus a aplicației */
+.dreapta { display: flex; align-items: baseline; gap: 1.25rem; flex-wrap: wrap; }
+.cont-bara { display: flex; align-items: baseline; gap: 0.75rem; font-size: 0.85rem; }
+.cont-bara .cont-nume { color: var(--muted); }
+.cont-bara a, .cont-bara button {
+  font: inherit; color: var(--text); background: none; border: 0; padding: 0; cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px;
+}
+.cont-bara a:hover, .cont-bara button:hover { text-decoration-color: currentColor; }

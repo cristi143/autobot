@@ -15,7 +15,8 @@
  */
 
 declare(strict_types=1);
-require __DIR__ . '/_comun.php';
+require __DIR__ . '/_cont.php';
+cont_cereApi();
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') { eroare('Botul nu primește comenzi.', 405); }
 

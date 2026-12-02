@@ -58,7 +58,7 @@
           headers: { "Content-Type": "application/json", "X-Autobot-Ordin": "1" } }
       : { cache: "no-store" };
     return fetch("/api/manual.php" + (corp ? "" : "?banca=" + banca), opt)
-      .then(function (r) { return r.json(); })
+      .then(function (r) { return r.status === 401 ? laIntrare() : r.json(); })
       .then(function (d) {
         if (!d || !d.ok) throw new Error(d && d.eroare ? d.eroare : "răspuns neașteptat");
         return d;
@@ -513,6 +513,19 @@
     }
     return v;
   }
+
+  /* ---------------------------------------------------------- contul */
+
+  // Sesiunea a expirat (sau s-a ieșit din alt tab): la pagina de intrare. Promisiunea
+  // nu se mai rezolvă, ca nimic să nu deseneze o eroare în urmă.
+  function laIntrare() { location.href = "/login.php"; return new Promise(function () {}); }
+
+  var butonIesire = $("iesire");
+  if (butonIesire) butonIesire.addEventListener("click", function () {
+    butonIesire.disabled = true;
+    fetch("/api/cont.php", { method: "POST", headers: { "X-Autobot-Ordin": "1" } })
+      .finally(function () { location.href = "/login.php"; });
+  });
 
   /* ---------------------------------------------------------- prețul */
 
