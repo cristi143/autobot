@@ -42,18 +42,20 @@ TP și SL în ATR) — frecvențe 47–52,5%, mult sub pragul de cost.
 Configurarea (parola bazei): `/home/marcelpa/autobot-config.php`, în afara zonei
 publice, niciodată în git.
 
-**Din 02.12.2026 pagina are trei taburi:** „Banca mea” (Cristi, implicit),
-„Banca lui Claude” (`#claude`) și „Băncile actuale” (`#bancile`, A–G, neschimbate).
+**Din 02.12.2026 pagina are trei taburi:** „CR” (Cristi, implicit), „CL”
+(Claude, `#claude`) și „Echilibrare” (`#bancile`, A–G, neschimbate).
 
-**Băncile manuale = o întrecere Cristi vs Claude**, ambele pornite cu 1000 USDC în
-aceeași clipă (banca 2 = Cristi, 3 = Claude; 1 = proba din 01.12, arhivă).
+**Băncile manuale = o întrecere Cristi vs Claude**, repornită pe 02.12.2026 seara
+cu câte **10.000 USDC** în aceeași clipă: banca 4 = CR (Cristi), 5 = CL (Claude).
+Arhivă, doar de citit (`M_ARHIVA`): 1 = proba din 01.12, 2 și 3 = întrecerea de
+1000 USDC (migrația `2026-12-02-banci-10000.sql` le-a oprit TP/SL și ordinele).
 - Tabele `m_banci` (+ `tp`, `sl`, `tpsl_de_la`, `verificat_pana`), `m_tranzactii`
   (+ `sursa`, `nota`), `m_ordine` (cumpărarea la preț). Migrații `2026-12-01-banca-manuala.sql`
   și `2026-12-02-doua-banci-tp-sl.sql`.
 - API `public/api/manual.php`: GET `?banca=N`; POST `actiune` = `piata` (pe loc, la
   bid/ask luat de server), `tpsl`, `cumpara_la`, `anuleaza`. Antet obligatoriu
-  `X-Autobot-Ordin: 1`. Stăpânul băncii = contul din care vine cererea (2 = `cristi`; 1 și 3 =
-  `claude`); citirea cere doar un cont.
+  `X-Autobot-Ordin: 1`. Stăpânul băncii = contul din care vine cererea (4 = `cristi`, 5 = `claude`);
+  arhiva nu se mai scrie; citirea cere doar un cont.
 - **Executorul** `motor/manual.php`, cron la fiecare minut: TP, SL, cumpărare limită
   (sub preț) / stop (peste), pe lumânări de 1 minut închise. SL înaintea TP în același
   minut; SL la prag sau mai rău, TP la prag sau mai bine. Un ordin se judecă doar pe

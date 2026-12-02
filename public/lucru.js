@@ -1,5 +1,5 @@
 /**
- * Băncile manuale — „Banca mea" (Cristi) și „Banca lui Claude" — plus comutarea taburilor.
+ * Băncile manuale — CR (Cristi, banca 4) și CL (Claude, banca 5), câte 10.000 USDC — plus comutarea taburilor.
  *
  * Amândouă se desenează din același șablon (#m-sablon); diferă banca și dacă se
  * poate scrie. Banca lui Claude e doar de citit aici: Claude tranzacționează prin
@@ -140,7 +140,7 @@
 
     function sumar() {
       var s = v.stare, b = s.banca, p = s.pozitie;
-      r("titlu").textContent = editabila ? "Banca mea" : "Banca lui Claude";
+      r("titlu").textContent = editabila ? "Banca CR" : "Banca CL";
       var valZec = carte ? b.zec * carte.bid : null;
       var total = valoare(b);
       r("total").textContent = nr(total, 2);
@@ -563,8 +563,8 @@
     if (vederi[nume]) vederi[nume].incarca();
   }
 
-  vederi.mea = Vedere($("vedere-mea"), 2, true);
-  vederi.claude = Vedere($("vedere-claude"), 3, false);
+  vederi.mea = Vedere($("vedere-mea"), 4, true);
+  vederi.claude = Vedere($("vedere-claude"), 5, false);
 
   Object.keys(BUTOANE).forEach(function (t) { $(BUTOANE[t]).addEventListener("click", function () { alegeTab(t, true); }); });
   window.addEventListener("hashchange", function () { alegeTab(location.hash.slice(1), false); });

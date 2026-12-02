@@ -1,6 +1,7 @@
 <?php
 /**
- * API-ul băncilor manuale: 2 = Cristi, 3 = Claude (1 = proba din 01.12.2026, arhivă).
+ * API-ul băncilor manuale: 4 = CR (Cristi), 5 = CL (Claude), câte 10.000 USDC din 02.12.2026.
+ * Arhivă, doar de citit: 1 = proba din 01.12, 2 și 3 = întrecerea de 1000 USDC.
  *
  *   GET  ?banca=N                       -> soldurile, poziția, TP/SL, ordinul activ, istoricul,
  *                                          plus scorul ambelor bănci (`intrecere`)
@@ -13,9 +14,9 @@
  * Binance (ask la cumpărare, bid la vânzare). TP, SL și cumpărarea la preț doar se
  * ÎNREGISTREAZĂ aici; le execută `motor/manual.php`, din cron, la fiecare minut.
  *
- * Fiecare bancă are un singur stăpân: banca 2 se scrie doar din contul `cristi`,
- * 1 și 3 doar din contul `claude` (conturile site-ului, api/_cont.php). Citirea
- * cere doar un cont oarecare.
+ * Fiecare bancă are un singur stăpân: banca 4 se scrie doar din contul `cristi`,
+ * 5 doar din contul `claude` (conturile site-ului, api/_cont.php). Arhiva nu se
+ * mai scrie deloc. Citirea cere doar un cont oarecare.
  * Antetul X-Autobot-Ordin oprește formularele de pe alte site-uri.
  */
 
@@ -32,8 +33,9 @@ require $caleCalcul;
 
 const M_SIMBOL    = 'ZECUSDC';
 const M_ISTORIC   = 300;
-const M_INTRECERE = [2, 3];
-const M_STAPAN    = [1 => 'claude', 2 => 'cristi', 3 => 'claude'];
+const M_INTRECERE = [4, 5];
+const M_STAPAN    = [1 => 'claude', 2 => 'cristi', 3 => 'claude', 4 => 'cristi', 5 => 'claude'];
+const M_ARHIVA    = [1, 2, 3];
 
 function m_dec(float $x, int $z = 10): string { return sprintf("%.{$z}F", $x); }
 function m_decN(?float $x, int $z = 8): ?string { return $x === null ? null : m_dec($x, $z); }
@@ -43,13 +45,15 @@ function m_comision(): float { return (float)(config()['reguli']['comision_o_par
 /** Numele contului din care vine cererea. */
 function m_utilizator(): string { return $GLOBALS['m_cont']['nume']; }
 
-function m_poateScrie(int $banca): bool { return M_STAPAN[$banca] === strtolower(m_utilizator()); }
+function m_poateScrie(int $banca): bool {
+    return !in_array($banca, M_ARHIVA, true) && M_STAPAN[$banca] === strtolower(m_utilizator());
+}
 
 function m_banca(): int {
     $b = (int)($_GET['banca'] ?? 0);
     if ($b === 0) {
         $in = $GLOBALS['m_in'] ?? null;
-        $b = (int)($in['banca'] ?? 2);
+        $b = (int)($in['banca'] ?? 4);
     }
     if (!isset(M_STAPAN[$b])) eroare('Bancă necunoscută.');
     return $b;
@@ -60,7 +64,7 @@ function m_stare(PDO $pdo, int $banca): array {
     $st = $pdo->prepare("SELECT * FROM m_banci WHERE id = ?");
     $st->execute([$banca]);
     $b = $st->fetch();
-    if (!$b) eroare('Banca nu există încă — rulează migrația 2026-12-02-doua-banci-tp-sl.sql.', 500);
+    if (!$b) eroare('Banca nu există încă — rulează migrația 2026-12-02-banci-10000.sql.', 500);
 
     $st = $pdo->prepare("SELECT id, moment, parte, sursa, cantitate, pret, valoare, comision, cerere, nota
                          FROM m_tranzactii WHERE banca_id = ? ORDER BY id");   // ordinea în care s-au aplicat soldurilor
@@ -156,6 +160,7 @@ try {
     if (!is_array($in)) eroare('Cerere necitibilă.');
     $GLOBALS['m_in'] = $in;
     $banca = m_banca();
+    if (in_array($banca, M_ARHIVA, true)) eroare('Banca asta e în arhivă: se poate doar citi.', 403);
     if (!m_poateScrie($banca)) eroare('Banca asta nu e a ta: o vezi, dar nu o poți schimba.', 403);
 
     $actiune = (string)($in['actiune'] ?? 'piata');
