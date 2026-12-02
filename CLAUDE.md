@@ -60,6 +60,7 @@ aceeași clipă (banca 2 = Cristi, 3 = Claude; 1 = proba din 01.12, arhivă).
   minutele de după ce a fost pus.
 - Calcule pure în `motor/manual-calcul.php` (folosite și de API), probă
   `motor/probe/manual-matematica.php` (68).
+- În capul ambelor taburi: prețul curent ZECUSDC (ticker/24hr Binance, la 3 s); scorul întrecerii a fost scos (02.12.2026), API-ul încă trimite `intrecere`.
 - Banca lui Claude e doar de citit în pagină; Claude tranzacționează prin API și își
   scrie motivul în `nota`. Jurnalul lui, local: `../jurnal-claude-banca.md`.
 - Nimic de aici nu atinge `b_*`.

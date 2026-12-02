@@ -113,7 +113,7 @@
     /* ---- desen ---- */
     v.deseneaza = function () {
       if (!v.stare) return;
-      intrecere(); sumar(); executor();
+      pretZec(); sumar(); executor();
       if (editabila) ordinPiata();
       // panourile automate se reconstruiesc doar când vine o stare nouă de la server;
       // la fiecare preț nou se actualizează doar indiciile
@@ -126,27 +126,16 @@
       return b.usdc + b.zec * carte.bid;
     }
 
-    function intrecere() {
-      var c = r("intrecere"); c.textContent = "";
-      var lista = v.stare.intrecere || [];
-      var rez = lista.map(function (b) { var t = valoare(b); return t === null ? null : t / b.initial - 1; });
-      var max = Math.max.apply(null, rez.filter(function (x) { return x !== null; }));
-      lista.forEach(function (b, i) {
-        var a = el("a", "m-scor" + (b.id === banca ? " aici" : ""));
-        a.href = b.id === 2 ? "#mea" : "#claude";
-        var cap = el("div", "m-scor-cap");
-        cap.appendChild(el("span", "m-scor-nume", b.id === 2 ? "Tu" : "Claude"));
-        if (rez[i] !== null && rez[i] === max && lista.length > 1 && rez[0] !== rez[1]) cap.appendChild(el("span", "m-scor-lider", "conduce"));
-        a.appendChild(cap);
-        a.appendChild(el("div", "m-scor-rand " + clasa(rez[i]), rez[i] === null ? "—" : semn(rez[i] * 100, 2) + "%"));
-        a.appendChild(el("div", "m-sub", nr(valoare(b), 2) + " USDC"));
-        c.appendChild(a);
-      });
-      if (lista.length) {
-        c.appendChild(el("p", "m-scor-nota", "Amândouă au pornit cu 1000 USDC pe "
-          + new Date(lista[0].pornita).toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest" })
-          + ". Același comision, aceleași prețuri."));
-      }
+    // prețul curent ZECUSDC, în capul paginii (ultimul preț, variația pe 24 h, bid/ask)
+    function pretZec() {
+      r("zec-viu").className = "m-viu" + (carte ? " pornit" : "");
+      r("zec-pret").textContent = carte ? nr(carte.ultim, 2) : "—";
+      var vr = r("zec-var");
+      vr.textContent = carte && isFinite(carte.var24) ? semn(carte.var24, 2) + "% în 24 h" : "";
+      vr.className = "m-zec-var " + (carte ? clasa(carte.var24 / 100) : "");
+      r("zec-detalii").textContent = carte
+        ? "bid " + nr(carte.bid, 2) + " · ask " + nr(carte.ask, 2) + " · max 24 h " + nr(carte.max24, 2) + " · min 24 h " + nr(carte.min24, 2)
+        : "";
     }
 
     function sumar() {
@@ -528,12 +517,14 @@
   /* ---------------------------------------------------------- prețul */
 
   function cerePretul() {
-    fetch("https://api.binance.com/api/v3/ticker/bookTicker?symbol=ZECUSDC", { cache: "no-store" })
+    // ticker/24hr dă și bid/ask, deci o singură cerere pentru carte și pentru capul paginii
+    fetch("https://api.binance.com/api/v3/ticker/24hr?symbol=ZECUSDC", { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (d) {
         var bid = parseFloat(d.bidPrice), ask = parseFloat(d.askPrice);
         if (!(bid > 0) || !(ask >= bid)) throw new Error("preț invalid");
-        carte = { bid: bid, ask: ask };
+        carte = { bid: bid, ask: ask, ultim: parseFloat(d.lastPrice), var24: parseFloat(d.priceChangePercent),
+                  max24: parseFloat(d.highPrice), min24: parseFloat(d.lowPrice) };
         var v = vederi[tabActiv]; if (v) v.deseneaza();
       })
       .catch(function () {});

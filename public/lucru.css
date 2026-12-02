@@ -158,27 +158,20 @@
 .m-tip.buy  { color: var(--sus); background: var(--m-sus-fundal); }
 .m-tip.sell { color: var(--jos); background: var(--m-jos-fundal); }
 
-/* ---------------------------------------------------------------- întrecerea */
+/* ---------------------------------------------------------------- prețul ZEC */
 
-.m-intrecere {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem;
+.m-zec {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.4rem 1rem;
+  background: var(--cutie); border: 1px solid var(--line); border-radius: 12px;
+  padding: 0.75rem 1rem; margin-bottom: 1rem;
 }
-.m-scor {
-  display: block; text-decoration: none; color: inherit; background: var(--cutie);
-  border: 1px solid var(--line); border-radius: 12px; padding: 0.7rem 0.95rem;
-  transition: border-color 0.15s;
+.m-zec-stanga { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.85rem; }
+.m-zec-pret {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  font-size: 1.5rem; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
 }
-.m-scor:hover { border-color: var(--muted); }
-.m-scor.aici { border-color: var(--text); }
-.m-scor-cap { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-.m-scor-nume { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
-.m-scor-lider {
-  font-size: 0.68rem; font-weight: 650; padding: 0.1rem 0.5rem; border-radius: 999px;
-  color: var(--atentie); background: var(--atentie-fundal);
-}
-.m-scor-rand { font-size: 1.35rem; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.m-scor .m-sub { font-variant-numeric: tabular-nums; }
-.m-scor-nota { grid-column: 1 / -1; margin: -0.25rem 0 0; font-size: 0.75rem; color: var(--muted); }
+.m-zec-var { font-size: 0.88rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.m-zec-detalii { font-variant-numeric: tabular-nums; }
 
 .m-alerta {
   margin: 0 0 1rem; padding: 0.7rem 1rem; border-radius: 10px; font-size: 0.86rem;
