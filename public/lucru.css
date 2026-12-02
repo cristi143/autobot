@@ -110,7 +110,7 @@
 .m-camp input::placeholder { color: var(--muted); opacity: 0.5; }
 .m-camp-unitate { padding-right: 0.9rem; color: var(--muted); font-weight: 600; font-size: 0.85rem; }
 
-.m-procente { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-top: 0.7rem; }
+.m-procente { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem; margin-top: 0.7rem; }
 .m-procente button {
   font: inherit; font-size: 0.85rem; font-weight: 600; padding: 0.45rem 0; cursor: pointer;
   border: 1px solid var(--line); border-radius: 9px; background: transparent; color: var(--muted);

@@ -386,7 +386,7 @@
       sumaL.appendChild(sc);
       c.appendChild(sumaL);
       var pr = el("div", "m-procente mic");
-      [25, 50, 75, 100].forEach(function (x) {
+      [10, 25, 50, 75, 100].forEach(function (x) {
         var bt = el("button", "", x + "%"); bt.type = "button"; bt.setAttribute("data-p", x);
         bt.addEventListener("click", function () { cump.procent = x; si.value = ""; delete cump.valori.suma; actualizeazaCumpara(); });
         pr.appendChild(bt);
