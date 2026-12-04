@@ -212,6 +212,16 @@
 .m-camp.mic .m-camp-unitate { padding-right: 0.75rem; font-size: 0.78rem; }
 .m-auto-dublu { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .m-procente.mic { margin-top: -0.25rem; }
+.m-sugestie {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 0.6rem; margin-top: -0.2rem;
+  font-size: 0.76rem; color: var(--muted);
+}
+.m-sugestie-text { flex: 1 1 14rem; }
+.m-sugestie-buton {
+  font: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer; padding: 0.25rem 0.7rem;
+  border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text);
+}
+.m-sugestie-buton:hover { border-color: var(--muted); }
 .m-procente.mic button { padding: 0.35rem 0; font-size: 0.8rem; }
 
 .m-auto-citire { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; }

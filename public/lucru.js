@@ -48,6 +48,7 @@
 
   var MINIM = 1;          // USDC, ca pe server
   var carte = null;       // { bid, ask } de la Binance, pentru toată pagina
+  var miscare = null;     // { pct }: cât se mișcă ZEC pe oră, pentru trailing-ul sugerat
   var vederi = {};
 
   /* ---------------------------------------------------------- server */
@@ -306,6 +307,7 @@
       dub.appendChild(campPret("Trailing", "trail_pct", b.trail ? b.trail.pct : null, "tr", "%"));
       dub.appendChild(campPret("Pornește la (opțional)", "trail_activare", b.trail ? b.trail.activare : null, "ta"));
       c.appendChild(dub);
+      c.appendChild(sugestieTrail());
       var btn = el("div", "m-auto-butoane");
       var salv = el("button", "m-buton principal", "Salvează"); salv.type = "button"; salv.setAttribute("data-c", "salveaza");
       btn.appendChild(salv);
@@ -458,6 +460,7 @@
       dt.appendChild(campPret("Trailing (opțional)", "trail_pct", null, "tr", "%"));
       dt.appendChild(campPret("Pornește la (opțional)", "trail_activare", null, "ta"));
       c.appendChild(dt);
+      c.appendChild(sugestieTrail());
       var pl = el("button", "m-buton principal lat", "Plasează ordinul"); pl.type = "button"; pl.setAttribute("data-c", "plaseaza");
       c.appendChild(pl);
 
@@ -615,6 +618,56 @@
       .catch(function () {});
   }
 
+  /* ---------------------------------------------------------- trailing sugerat */
+
+  // Cât se mișcă ZEC pe oră: media ultimelor 24 de lumânări de 1h închise (true range,
+  // adică ATR pe 24), în % din preț. Sugestia = 2,5 × atât, rotunjită la 0,5%: mai strâns,
+  // trailing-ul e atins de zgomotul obișnuit al zilei (vezi vânzarea din 03.12, 16:13).
+  function cereMiscarea() {
+    fetch("https://api.binance.com/api/v3/klines?symbol=ZECUSDC&interval=1h&limit=26", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (k) {
+        var c = k.slice(0, -1).map(function (x) { return { h: +x[2], l: +x[3], c: +x[4] }; });  // ultima e încă deschisă
+        if (c.length < 25) throw new Error("prea puține lumânări");
+        var s = 0;
+        for (var i = c.length - 24; i < c.length; i++) {
+          s += Math.max(c[i].h - c[i].l, Math.abs(c[i].h - c[i - 1].c), Math.abs(c[i].l - c[i - 1].c));
+        }
+        var pct = s / 24 / c[c.length - 1].c * 100;
+        if (!(pct > 0)) throw new Error("mișcare invalidă");
+        miscare = { pct: pct };
+        Array.prototype.forEach.call(document.querySelectorAll(".m-sugestie"), umpleSugestie);
+      })
+      .catch(function () {});
+  }
+  function trailSugerat() { return Math.min(50, Math.max(0.5, Math.round(miscare.pct * 2.5 * 2) / 2)); }
+  function procentText(x) { return nr(x, x % 1 ? 1 : 0); }
+
+  function sugestieTrail() {
+    var d = el("div", "m-sugestie");
+    d.appendChild(el("span", "m-sugestie-text"));
+    var b = el("button", "m-sugestie-buton"); b.type = "button";
+    b.addEventListener("click", function () {
+      var i = d.parentNode && d.parentNode.querySelector('[data-c="trail_pct"]');
+      if (!miscare || !i) return;
+      i.value = procentText(trailSugerat());
+      i.dispatchEvent(new Event("input"));
+      i.focus();
+    });
+    d.appendChild(b);
+    umpleSugestie(d);
+    return d;
+  }
+  function umpleSugestie(d) {
+    var t = d.querySelector(".m-sugestie-text"), b = d.querySelector(".m-sugestie-buton");
+    if (!miscare) { t.textContent = "Se calculează cât se mișcă ZEC pe oră…"; b.hidden = true; return; }
+    var s = procentText(trailSugerat());
+    t.textContent = "ZEC se mișcă acum ~" + nr(miscare.pct, 1) + "% pe oră (media ultimelor 24 de ore). "
+      + "Trailing sugerat: ~" + s + "%, de 2,5 ori atât; mai strâns, îl atinge zgomotul.";
+    b.textContent = "Pune " + s + "%";
+    b.hidden = false;
+  }
+
   /* ---------------------------------------------------------- taburi */
 
   // Adresa: nimic = banca mea, #claude, #bancile. Nu #banci: există un element cu
@@ -644,6 +697,8 @@
 
   cerePretul();
   setInterval(function () { if (!document.hidden) cerePretul(); }, 3000);
+  cereMiscarea();
+  setInterval(function () { if (!document.hidden) cereMiscarea(); }, 5 * 60000);
   setInterval(function () { var v = vederi[tabActiv]; if (v && !document.hidden) v.incarca(); }, 15000);
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) { cerePretul(); var v = vederi[tabActiv]; if (v) v.incarca(); }
