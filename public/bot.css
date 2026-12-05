@@ -146,3 +146,15 @@ h2 { font-size: 1.05rem; margin: 0 0 0.4rem; }
   .tabel { min-width: 640px; }
   .corp, .subsol { padding-left: 1rem; padding-right: 1rem; }
 }
+
+/* ---------------------------------------------------------------- banca H */
+
+.h-sus { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 0.9rem; align-items: start; }
+.h-sus .banci { grid-template-columns: 1fr; }
+.h-stare { font-size: 1.15rem; font-weight: 600; margin: 0.35rem 0 0.15rem; }
+.h-semnal { margin-top: 0.8rem; display: grid; gap: 0.35rem; font-size: 0.8rem; }
+.h-semnal .rang { min-width: 0; }
+.h-semnal-rand { display: grid; grid-template-columns: 9.5rem 1fr; gap: 0.5rem; align-items: center; }
+@media (max-width: 760px) {
+  .h-sus { grid-template-columns: 1fr; }
+}

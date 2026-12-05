@@ -156,7 +156,8 @@ if len(sys.argv) > 6 and sys.argv[5] == '--echiv':
     ref = {'cost': K, 'banda': 0.05, 'perioade': {}}
     for name, (a, b) in PER.items():
         r = {}
-        for bk, w, up in (('D', 0.5, None), ('E', 0.3, None), ('F', 0.3, 0.25)):
+        # H (05.12.2026, docs/plan-banca-h.md): excepția lui F fără bază și la scară întreagă
+        for bk, w, up in (('D', 0.5, None), ('E', 0.3, None), ('F', 0.3, 0.25), ('H', 0.0, 1.0)):
             if up is None: x = sim(a, b, w, None, 0.05); n = 0
             else:
                 tgt, ev, n = exc_targets(a, b, SIGZ, w, up); x = sim(a, b, tgt, ev, 0.05)

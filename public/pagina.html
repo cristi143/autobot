@@ -37,6 +37,7 @@
   <button type="button" role="tab" id="buton-ad" aria-controls="tab-ad" aria-selected="false">AD</button>
   <button type="button" role="tab" id="buton-claude" aria-controls="tab-claude" aria-selected="false">CL</button>
   <button type="button" role="tab" id="buton-banci" aria-controls="tab-banci" aria-selected="false">Echilibrare</button>
+  <button type="button" role="tab" id="buton-panica" aria-controls="tab-panica" aria-selected="false">Panică</button>
 </nav>
 
 <div class="banda" id="banda" hidden></div>
@@ -230,6 +231,91 @@
     nu se schimbă pe parcurs și nu primesc comenzi de aici.
   </p>
   <p class="mic" id="motor-linie">—</p>
+</footer>
+</div>
+
+<!-- Tabul 3: banca H, automată (docs/plan-banca-h.md). Același motor orar și același
+     semnal ca A–G; datele ei vin în `h` din api/bot.php. Doar de citit. -->
+<div class="panou" id="tab-panica" role="tabpanel" aria-labelledby="buton-panica" hidden>
+<main class="corp">
+
+  <section>
+    <h2>Banca H — intră singură la panică, iese după 24 de ore</h2>
+    <p class="intro">
+      10.000 USDC fictivi, doar pe ZEC, fără om. În mod normal stă pe <b>USDC</b>. Când apare
+      semnalul de panică pe ZEC, cumpără ZEC cu <b>tot</b> USDC-ul, îl ține <b>24 de ore</b> și
+      apoi vinde tot. Fără stop, fără TP, fără trailing. E singura intrare din proiect care a
+      trecut un test preînregistrat.
+    </p>
+    <div class="h-sus">
+      <div class="banci" id="banci-h"></div>
+      <div class="banca h-acum">
+        <div class="banca-cap"><span class="banca-nume">Acum</span><span class="mic" id="h-ora"></span></div>
+        <div class="h-stare" id="h-stare">—</div>
+        <div class="banca-dd" id="h-detaliu"></div>
+        <div class="h-semnal" id="h-semnal"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Intrările încheiate</h2>
+    <p class="mic" id="h-rezumat"></p>
+    <div class="tabel-invelis">
+      <table class="tabel">
+        <thead>
+          <tr><th>Intrat</th><th>Ieșit</th><th class="nr">ZEC la intrare</th>
+              <th class="nr">ZEC la ieșire</th><th class="nr">ZEC în cele 24 h</th></tr>
+        </thead>
+        <tbody id="h-intrari"><tr><td colspan="5" class="gol">Încă nicio intrare încheiată.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Deciziile</h2>
+    <div class="tabel-invelis">
+      <table class="tabel">
+        <thead>
+          <tr><th>Ora</th><th>Ce și de ce</th><th class="nr">Valoare</th>
+              <th class="nr">Preț plătit</th><th class="nr">față de simulare</th></tr>
+        </thead>
+        <tbody id="h-decizii"><tr><td colspan="5" class="gol">Încă nimic.</td></tr></tbody>
+      </table>
+    </div>
+    <p class="mic" id="h-cost-executie"></p>
+  </section>
+
+  <section>
+    <h2>Ce spune istoria și cum se citește rezultatul</h2>
+    <p class="intro">
+      Simularea pe ZEC (lumânări de 1h, august 2019 – 5 decembrie 2026, cost 0,125% pe parte):
+      în jur de 70 de intrări pe an, 56% pe plus, în medie <b>+1,2%</b> pe intrare, brut, cu o
+      abatere de 8%. Cea mai proastă intrare: <b>−40%</b> în 24 de ore. Pe an: +55%, cu o cădere
+      maximă de 63%, față de +41% și 96% pentru ZEC ținut. Bate clar aceleași intrări puse la
+      ore întâmplătoare pe 2019–2022 și pe 2023–2026 luați împreună, <b>dar nu și pe 2026
+      singur</b>: +0,7% pe intrare, cât întâmplarea, iar banca ar fi ieșit −9%.
+    </p>
+    <p class="intro">
+      Citirea e fixată dinainte. La 3 luni: doar mecanica (execuția, orele pierdute). La 12 luni:
+      H față de banca D și de ZEC ținut, plus media brută pe intrare cu marja ei. Regula e
+      <b>infirmată</b> dacă media e sub zero cu t sub −2 sau dacă H iese sub mediana intrărilor
+      întâmplătoare. Un an nu poate confirma regula: marja pe medie e de ±1–1,2%, cât efectul.
+    </p>
+  </section>
+
+</main>
+
+<footer class="subsol">
+  <p>
+    <b>Cum decide:</b> o dată pe oră, după închiderea lumânării de 1h, cu același motor și același
+    semnal ca băncile din „Echilibrare”. Semnal = agitația ultimelor 24 de ore e în cincimea de
+    sus față de ultimele 30 de zile (rang ≥ 80%) <b>și</b> ZEC e mai jos decât acum 24 de ore.
+    Un semnal în timpul celor 24 de ore sau în chiar ora ieșirii e ignorat; dacă panica ține,
+    cumpără din nou la ora următoare. Cumpără la ask, vinde la bid, comision 0,075% pe parte,
+    fără levier. Orele în care cronul n-a rulat se notează ca pierdute, fără tranzacții.
+    Regulile nu se schimbă pe parcurs.
+  </p>
 </footer>
 </div>
 

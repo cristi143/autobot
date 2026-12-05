@@ -248,7 +248,7 @@ function b_pornestePasiv(float $usdc, array $pret, float $comision, bool $farLev
     return [$s, $tranz];
 }
 
-/* ==================== băncile pe o singură monedă (D, E, F, G) ===========
+/* ==================== băncile pe o singură monedă (D, E, F, G, H) ========
  *
  * Sursa de adevăr: ../docs/plan-bot-zec.md. D, E, F reproduc simularea din
  * 15.11.2026 (cercetare/zec_singur.py). Stau SEPARAT de b_pasOra, intenționat:
@@ -258,19 +258,25 @@ function b_pornestePasiv(float $usdc, array $pret, float $comision, bool $farLev
  * G (adăugată 22.11.2026) e varianta mai agresivă: 70% ZEC, plus dobândă pe
  * USDC-ul nefolosit, cum ar da un produs de economisire flexibil. Dobânda nu
  * schimbă z_pasOra: se adaugă separat, cu z_dobanda, înaintea orei.
+ *
+ * H (adăugată 05.12.2026, ../docs/plan-banca-h.md) e excepția lui F, fără bază și
+ * la scară întreagă: 0% ZEC, 100% timp de 24 h după panică, apoi vinde tot. Fără
+ * stop. Aceeași funcție, alte ținte; are capitalul ei (10.000 USDC) și tabul ei.
  */
 
 const Z_MONEDA = 'ZECUSDC';
 const Z_ORE_AN = 8766;   // 365,25 zile
 /**
  * Ponderea de bază în ZEC, ponderea din timpul excepției (unde există) și
- * dobânda anuală pe USDC (unde există).
+ * dobânda anuală pe USDC (unde există). `capital` = USDC-ul de pornire, unde
+ * diferă de cei 1000 ai motorului (CAPITAL din bot.php); z_pasOra nu-l folosește.
  */
 const Z_BANCI = [
     'D' => ['baza' => 0.50, 'exc' => null, 'dobanda' => null],
     'E' => ['baza' => 0.30, 'exc' => null, 'dobanda' => null],
     'F' => ['baza' => 0.30, 'exc' => 0.55, 'dobanda' => null],
     'G' => ['baza' => 0.70, 'exc' => null, 'dobanda' => 0.03],
+    'H' => ['baza' => 0.00, 'exc' => 1.00, 'dobanda' => null, 'capital' => 10000.0],
 ];
 
 /**
@@ -298,10 +304,10 @@ function z_valoare(array $s, float $pret): float {
 }
 
 /**
- * O oră din viața unei bănci D, E, F sau G (dobânda lui G se adaugă înainte, cu z_dobanda).
+ * O oră din viața unei bănci D, E, F, G sau H (dobânda lui G se adaugă înainte, cu z_dobanda).
  *
  *  $ora     ora unix judecată
- *  $semnal  semnalul de panică al orei pe ZEC (doar F îl folosește)
+ *  $semnal  semnalul de panică al orei pe ZEC (doar F și H îl folosesc)
  *  $pret    ['eval' => preț de evaluare, 'cump' => ask, 'vinde' => bid]
  *           (în simulare toate trei sunt close-ul orei)
  *  $comision pe o parte, ca fracție

@@ -32,7 +32,12 @@ s-ar șterge la fiecare deploy de dunitru.ro. De aceea arborele separat.
 
 Log: `/home/marcelpa/deploy-autobot.log`
 
-### ⚠ „Update from Remote" e stricat (18.09.2026)
+### „Update from Remote": stricat 18.09.2026, merge din nou din 05.12.2026
+
+**05.12.2026:** butonul aduce iar codul (constatat de utilizator). Fluxul e deci
+Update from Remote → **Deploy HEAD Commit**, fără să aștepți cronul. Cronul de
+`git fetch` de mai jos rămâne: nu strică nimic și acoperă cazul în care defectul revine.
+Ce urmează e istoricul.
 
 Butonul **răspunde „The repository is up-to-date" fără să tragă nimic** — clona
 rămâne pe commitul vechi, iar „Deploy HEAD Commit" publică liniștit versiunea

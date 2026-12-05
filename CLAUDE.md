@@ -31,7 +31,12 @@ fișier, funcție separată), probe `motor/probe/zec-matematica.php` (33) și
 `b_exceptii`). Pornesc singure la prima oră de după migrație + deploy.
 **Din 22.11.2026: banca G** (`plan-bot-zec.md` §6) — 70% ZEC + 3%/an dobândă pe
 USDC (`z_dobanda`, chemată înaintea lui `z_pasOra`). Fără migrație. Se compară cu
-D din ora pornirii lui G. Probele ZEC: 47.
+D din ora pornirii lui G.
+**Din 06.12.2026: banca H** (`docs/plan-banca-h.md`) — 0% ZEC, **100% timp de 24 h după
+panică**, apoi vinde tot; fără stop. E excepția lui F fără bază: aceeași `z_pasOra`, alt
+rând în `Z_BANCI`, cu `capital` = **10.000 USDC** (D–G au 1000). Grupul `h` în API, cu
+datele ei separat (`h`), tabul ei „Panică”. Fără migrație. Probele ZEC: 63; echivalența
+acoperă D, E, F, H (G nu: dobânda nu e în probă).
 Testate și picate pe ZEC și BTC, de nereluat: banda dinamică, semnalul altei
 monede, filtrul de volum, Fear & Greed. Excepția trece doar pe ZEC.
 Tot de nereluat: execuția cu ordine limită pentru F (16.11.2026) — economie
@@ -44,6 +49,7 @@ publice, niciodată în git.
 
 **Din 02.12.2026 pagina are trei taburi:** „CR” (Cristi, implicit), „CL”
 (Claude, `#claude`) și „Echilibrare” (`#bancile`, A–G, neschimbate).
+**Din 06.12.2026, al cincilea: „Panică”** (`#panica`, banca H, automată, doar de citit).
 **Din 05.12.2026, al patrulea: „AD”** (`#ad`, banca 6, 10.000 USDC de la zero, contul `ad`,
 migrația `2026-12-05-banca-ad.sql`). Butoanele de tranzacționare apar doar în tabul
 băncii contului intrat (`BANCI` în `lucru.js` = `M_STAPAN` în API); restul, de citit.
@@ -101,8 +107,9 @@ Arhivă, doar de citit (`M_ARHIVA`): 1 = proba din 01.12, 2 și 3 = întrecerea 
 - Tot ce ajunge pe web stă în **`public/`**. Deploy-ul nu copiază altceva.
 - Se lucrează pe `main`: commit + push. Înainte de push, **arată-i utilizatorului
   ce s-a modificat** ca să confirme.
-- Deploy-ul îl face utilizatorul, din cPanel. **„Update from Remote" e stricat
-  din 18.09.2026** — există un cron care aduce codul; vezi `DEPLOY.md` §2.
+- Deploy-ul îl face utilizatorul, din cPanel: Update from Remote → Deploy HEAD Commit.
+  Butonul a fost stricat 18.09–dec 2026 și **merge din nou din 05.12.2026**; cronul de
+  `git fetch` rămâne ca plasă (`DEPLOY.md` §2).
 - Mesajele de commit au diacritice → fișier cu `-F`, nu `-m`.
 - Identitate explicită la commit:
   `git -c user.name="Cristi Iorga" -c user.email="cristi.s.iorga@gmail.com"`

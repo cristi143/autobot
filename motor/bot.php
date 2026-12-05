@@ -16,7 +16,7 @@
  *
  * Banca C (pasivă) cumpără o singură dată, la prima rulare, apoi doar se evaluează.
  *
- * Băncile D, E, F, G (doar ZEC, ../docs/plan-bot-zec.md) rulează în aceeași oră, pe
+ * Băncile D, E, F, G, H (doar ZEC, ../docs/plan-bot-zec.md, plan-banca-h.md) rulează în aceeași oră, pe
  * același semnal și aceleași prețuri, cu regulile lor (z_pasOra; G primește înainte
  * dobânda pe USDC, z_dobanda). D, E, F au pornit împreună; G a venit mai târziu și
  * pornește singură la prima rulare în care nu există, fără să atingă celelalte.
@@ -343,7 +343,7 @@ if ($A2['usdc'] < -1e-6 || $B2['usdc'] < -1e-6) {
     incheie('eroare', $H, $pierdute);
 }
 
-/* ---------------------------------------- băncile pe ZEC singur (D, E, F, G) */
+/* ------------------------------------- băncile pe ZEC singur (D, E, F, G, H) */
 
 $zExista = (int)$pdo->query("SELECT COUNT(*) FROM b_banci WHERE banca IN ('D','E','F')")->fetchColumn();
 if ($zExista !== 0 && $zExista !== 3) {
@@ -356,11 +356,13 @@ foreach (array_keys(Z_BANCI) as $b) {
 }
 if ($zExista === 0) { spune('Pornesc băncile pe ZEC: D, E, F, câte ' . CAPITAL . ' USDC.'); }
 if ($zExista !== 0 && $zNoi['G']) { spune('Pornesc banca G (70% ZEC + dobândă pe USDC), ' . CAPITAL . ' USDC.'); }
+if ($zExista !== 0 && $zNoi['H']) { spune('Pornesc banca H (0% ZEC, 100% timp de 24 h după panică), ' . Z_BANCI['H']['capital'] . ' USDC.'); }
 
 foreach (Z_BANCI as $b => $regula) {
     $zPrima = $zNoi[$b];
+    $zCapital = $regula['capital'] ?? CAPITAL;
     if ($zPrima) {
-        $s = z_stareNoua(CAPITAL);
+        $s = z_stareNoua($zCapital);
     } else {
         $s = z_stareNoua((float)$pdo->query("SELECT usdc FROM b_banci WHERE banca = " . $pdo->quote($b))->fetchColumn());
         $q = $pdo->query("SELECT cantitate FROM b_detineri WHERE banca = " . $pdo->quote($b)
@@ -388,6 +390,13 @@ foreach (Z_BANCI as $b => $regula) {
         }
         unset($x);
     }
+    if ($b === 'H') {   // la H, „excepția” e toată poziția: motivul spus pe limba ei
+        foreach ($t as &$x) {
+            if (str_starts_with($x['motiv'], 'semnal de panică')) { $x['motiv'] = 'semnal de panică: tot USDC-ul în ZEC, pentru ' . B_DURATA_EXC . ' h'; }
+            elseif (str_starts_with($x['motiv'], 'excepția a expirat')) { $x['motiv'] = 'au trecut ' . B_DURATA_EXC . ' h de la semnal: vinde tot ZEC-ul'; }
+        }
+        unset($x);
+    }
 
     // excepția (doar F): întâi închiderea, apoi pornirea
     $inainte = $s['exc']; $dupa = $s2['exc'];
@@ -405,7 +414,7 @@ foreach (Z_BANCI as $b => $regula) {
     scrieTranzactii($b, $s['usdc'], $t);
     if ($zPrima) {
         $pdo->prepare("INSERT INTO b_banci (banca, usdc, capital_initial, pornita_la, actualizat_la) VALUES (?,?,?,?,?)")
-            ->execute([$b, dec($s2['usdc']), dec(CAPITAL), $inceput, $inceput]);
+            ->execute([$b, dec($s2['usdc']), dec($zCapital), $inceput, $inceput]);
     } else {
         $pdo->prepare("UPDATE b_banci SET usdc = ?, actualizat_la = ? WHERE banca = ?")
             ->execute([dec($s2['usdc']), $inceput, $b]);
@@ -415,7 +424,7 @@ foreach (Z_BANCI as $b => $regula) {
 
     $v = z_valoare($s2, $pret[Z_MONEDA]['eval']);
     $insV->execute([$H, $b, dec($v), dec($s2['usdc'])]);
-    spune(sprintf('  banca %s: %.2f USDC (%+.2f%%)', $b, $v, ($v / CAPITAL - 1) * 100));
+    spune(sprintf('  banca %s: %.2f USDC (%+.2f%%)', $b, $v, ($v / $zCapital - 1) * 100));
     if ($s2['usdc'] < -1e-6) {
         spune("USDC negativ în banca $b — regula „fără levier” n-a ținut.");
         incheie('eroare', $H, $pierdute);

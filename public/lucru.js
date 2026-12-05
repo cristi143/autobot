@@ -779,10 +779,10 @@
   /* ---------------------------------------------------------- taburi */
 
   // Adresa: nimic = banca contului intrat (CR pentru cristi și claude, AD pentru ad),
-  // #cr, #claude, #ad, #bancile. Nu #banci: există un element cu id="banci", iar
+  // #cr, #claude, #ad, #bancile, #panica. Nu #banci: există un element cu id="banci", iar
   // browserul ar sări direct la el, cu bara de sus ieșită din ecran.
-  var TABURI = { mea: "tab-mea", claude: "tab-claude", ad: "tab-ad", bancile: "tab-banci" };
-  var BUTOANE = { mea: "buton-mea", claude: "buton-claude", ad: "buton-ad", bancile: "buton-banci" };
+  var TABURI = { mea: "tab-mea", claude: "tab-claude", ad: "tab-ad", bancile: "tab-banci", panica: "tab-panica" };
+  var BUTOANE = { mea: "buton-mea", claude: "buton-claude", ad: "buton-ad", bancile: "buton-banci", panica: "buton-panica" };
   var IMPLICIT = UTILIZATOR === "ad" ? "ad" : "mea";
   var tabActiv = IMPLICIT;
 
@@ -794,7 +794,7 @@
       $(TABURI[t]).hidden = t !== nume;
       $(BUTOANE[t]).setAttribute("aria-selected", t === nume ? "true" : "false");
     });
-    document.body.classList.toggle("pe-lucru", nume !== "bancile");
+    document.body.classList.toggle("pe-lucru", nume !== "bancile" && nume !== "panica");
     if (scrieAdresa) history.replaceState(null, "", nume === IMPLICIT ? location.pathname : "#" + (nume === "mea" ? "cr" : nume));
     if (vederi[nume]) vederi[nume].incarca();
   }

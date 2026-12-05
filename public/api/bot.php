@@ -8,6 +8,8 @@
  * Două grupuri de bănci: „cos” (A, B, C — BTC+ETH+ZEC, docs/plan-bot.md) și
  * „zec” (D, E, F, G — doar ZEC, docs/plan-bot-zec.md). Excepții au B și F.
  * G are și dobândă pe USDC; `dobanda` = cât a adus până acum.
+ * Banca H (docs/plan-banca-h.md) e grupul „h” și are tabul ei: deciziile și
+ * intrările ei vin separat, în `h`, ca listele tabului „Echilibrare” să rămână ale lui A–G.
  *
  * Nu există nicio scriere: botul nu primește ordine de la pagină, altfel n-ar
  * mai fi testul unei reguli fixe (docs/plan-bot.md §7). Tot ce se schimbă,
@@ -45,8 +47,7 @@ if ($ultimaOra) {
 }
 
 /* ---- excepțiile ---- */
-$active = []; $inchise = [];
-foreach ($pdo->query("SELECT * FROM b_exceptii ORDER BY pornita_ora DESC, id DESC LIMIT 300") as $e) {
+function exceptie(array $e): array {
     $x = [
         'banca'   => $e['banca'],
         'simbol'  => $e['simbol'],
@@ -56,13 +57,37 @@ foreach ($pdo->query("SELECT * FROM b_exceptii ORDER BY pornita_ora DESC, id DES
         'pret_pornire'   => (float)$e['pret_pornire'],
         'pret_inchidere' => $e['pret_inchidere'] === null ? null : (float)$e['pret_inchidere'],
     ];
+    if ($x['inchisa'] !== null) { $x['rezultat_brut'] = $x['pret_inchidere'] / $x['pret_pornire'] - 1; }
+    return $x;
+}
+$active = []; $inchise = [];
+foreach ($pdo->query("SELECT * FROM b_exceptii WHERE banca <> 'H' ORDER BY pornita_ora DESC, id DESC LIMIT 300") as $e) {
+    $x = exceptie($e);
     if ($x['inchisa'] === null) {
         $active[] = $x;
         // `exceptie_pana` rămâne a băncii B, ca până acum; a băncii F e în lista `active`
         if ($x['banca'] === 'B' && isset($semnal[$x['simbol']])) { $semnal[$x['simbol']]['exceptie_pana'] = $x['expira']; }
     } else {
-        $x['rezultat_brut'] = $x['pret_inchidere'] / $x['pret_pornire'] - 1;
         $inchise[] = $x;
+    }
+}
+// Banca H: fiecare „excepție” e o intrare întreagă (24 h în ZEC). Toate, pentru tabul ei.
+$hActiva = null; $hInchise = [];
+foreach ($pdo->query("SELECT * FROM b_exceptii WHERE banca = 'H' ORDER BY pornita_ora DESC, id DESC LIMIT 2000") as $e) {
+    $x = exceptie($e);
+    if ($x['inchisa'] === null) { $hActiva = $hActiva ?? $x; } else { $hInchise[] = $x; }
+}
+// Citirea preînregistrată (plan-banca-h.md §8): media brută pe intrare și marja ei.
+$hStat = ['numar' => count($hInchise), 'medie' => null, 'abatere' => null, 't' => null, 'pozitive' => 0];
+if ($hInchise) {
+    $r = array_column($hInchise, 'rezultat_brut');
+    $n = count($r);
+    $hStat['medie'] = array_sum($r) / $n;
+    $hStat['pozitive'] = count(array_filter($r, fn($v) => $v > 0));
+    if ($n >= 2) {
+        $sd = sqrt(array_sum(array_map(fn($v) => ($v - $hStat['medie']) ** 2, $r)) / ($n - 1));
+        $hStat['abatere'] = $sd;
+        $hStat['t'] = $sd > 0 ? $hStat['medie'] / ($sd / sqrt($n)) : null;
     }
 }
 $stat = [];
@@ -106,7 +131,7 @@ foreach ($pdo->query("SELECT * FROM b_banci ORDER BY banca") as $b) {
     }
     $banci[] = [
         'banca'      => $id,
-        'grup'       => in_array($id, ['D', 'E', 'F', 'G'], true) ? 'zec' : 'cos',
+        'grup'       => in_array($id, ['D', 'E', 'F', 'G'], true) ? 'zec' : ($id === 'H' ? 'h' : 'cos'),
         'initial'    => (float)$b['capital_initial'],
         'pornita'    => (int)$b['pornita_la'],
         'valoare'    => $valoare,
@@ -121,27 +146,34 @@ foreach ($pdo->query("SELECT * FROM b_banci ORDER BY banca") as $b) {
 }
 
 /* ---- deciziile ---- */
-$tranz = [];
-foreach ($pdo->query("SELECT * FROM b_tranzactii ORDER BY id DESC LIMIT 80") as $t) {
-    $q = (float)$t['cantitate'];
-    $tranz[] = [
-        'banca'     => $t['banca'],
-        'ora'       => (int)$t['ora'],
-        'simbol'    => $t['simbol'],
-        'cantitate' => $q,
-        'pret'      => (float)$t['pret'],
-        'pret_simulare' => (float)$t['pret_simulare'],
-        'valoare'   => abs($q) * (float)$t['pret'],
-        'comision'  => (float)$t['comision'],
-        'motiv'     => $t['motiv'],
-    ];
+function tranzactii(PDO $pdo, string $unde, int $cate): array {
+    $tranz = [];
+    foreach ($pdo->query("SELECT * FROM b_tranzactii WHERE $unde ORDER BY id DESC LIMIT $cate") as $t) {
+        $q = (float)$t['cantitate'];
+        $tranz[] = [
+            'banca'     => $t['banca'],
+            'ora'       => (int)$t['ora'],
+            'simbol'    => $t['simbol'],
+            'cantitate' => $q,
+            'pret'      => (float)$t['pret'],
+            'pret_simulare' => (float)$t['pret_simulare'],
+            'valoare'   => abs($q) * (float)$t['pret'],
+            'comision'  => (float)$t['comision'],
+            'motiv'     => $t['motiv'],
+        ];
+    }
+    return $tranz;
 }
 // Cât a costat, în medie, să execuți la prețul de acum în loc de închiderea orei.
 // Pozitiv = mai prost decât simularea (cumpărat mai scump / vândut mai ieftin).
-$cost = $pdo->query("SELECT COUNT(*) AS n,
-                            AVG(CASE WHEN cantitate > 0 THEN pret / pret_simulare - 1
-                                     ELSE 1 - pret / pret_simulare END) AS medie
-                     FROM b_tranzactii")->fetch();
+function costExecutie(PDO $pdo, string $unde): array {
+    $c = $pdo->query("SELECT COUNT(*) AS n,
+                             AVG(CASE WHEN cantitate > 0 THEN pret / pret_simulare - 1
+                                      ELSE 1 - pret / pret_simulare END) AS medie
+                      FROM b_tranzactii WHERE $unde")->fetch();
+    return ['n' => (int)$c['n'], 'medie' => $c['medie'] === null ? null : (float)$c['medie']];
+}
+$tranz = tranzactii($pdo, "banca <> 'H'", 80);
 
 /* ---- motorul ---- */
 $motor = null;
@@ -171,7 +203,14 @@ raspunde([
     'semnal'     => $semnal,
     'exceptii'   => ['active' => $active, 'inchise' => array_slice($inchise, 0, 40), 'pe_banca' => $stat],
     'tranzactii' => $tranz,
-    'cost_executie' => ['n' => (int)$cost['n'], 'medie' => $cost['medie'] === null ? null : (float)$cost['medie']],
+    'cost_executie' => costExecutie($pdo, "banca <> 'H'"),
+    'h'          => [
+        'activa'        => $hActiva,
+        'inchise'       => $hInchise,
+        'statistica'    => $hStat,
+        'tranzactii'    => tranzactii($pdo, "banca = 'H'", 300),
+        'cost_executie' => costExecutie($pdo, "banca = 'H'"),
+    ],
     'motor'      => $motor,
     'ore_pierdute' => $pierdute,
 ]);

@@ -9,7 +9,7 @@
 
   /* Se schimbă LA FIECARE modificare din public/. `api/bot.php` o citește de pe
      disc, iar pagina compară: diferite = browserul rulează cod vechi din cache. */
-  var VERSIUNE = "2026-12-05-ordine-taburi";
+  var VERSIUNE = "2026-12-05-banca-h";
 
   var REGULI = {
     A: "50% crypto (1/6 pe monedă), reechilibrare la abatere peste 5%",
@@ -18,9 +18,10 @@
     D: "50% ZEC, 50% USDC, reechilibrare la abatere peste 5%",
     E: "30% ZEC, 70% USDC, reechilibrare la abatere peste 5%",
     F: "ca E, plus excepția: după panică pe ZEC, 55% timp de 24 h",
-    G: "70% ZEC, 30% USDC, reechilibrare la abatere peste 5%, plus 3% dobândă pe an pe USDC"
+    G: "70% ZEC, 30% USDC, reechilibrare la abatere peste 5%, plus 3% dobândă pe an pe USDC",
+    H: "0% ZEC; după panică pe ZEC, 100% timp de 24 h, apoi vinde tot. Fără stop."
   };
-  var MONEDE_GRUP = { cos: ["BTCUSDC", "ETHUSDC", "ZECUSDC", "USDC"], zec: ["ZECUSDC", "USDC"] };
+  var MONEDE_GRUP = { cos: ["BTCUSDC", "ETHUSDC", "ZECUSDC", "USDC"], zec: ["ZECUSDC", "USDC"], h: ["ZECUSDC", "USDC"] };
   var NUME = { BTCUSDC: "BTC", ETHUSDC: "ETH", ZECUSDC: "ZEC", USDC: "USDC" };
 
   var date = null;
@@ -109,6 +110,7 @@
     deseneazaSemnal();
     deseneazaDecizii();
     deseneazaExceptii();
+    deseneazaH();
     var m = date.motor;
     $("motor-linie").textContent = m
       ? "Motorul: ultima rulare acum " + deCand(m.ultima) + " (" + m.rezultat + ")"
@@ -119,6 +121,7 @@
   function deseneazaBanci() {
     deseneazaGrup("cos", $("banci"), "Băncile pornesc la prima rulare a motorului.");
     deseneazaGrup("zec", $("banci-zec"), "Băncile pe ZEC pornesc la prima rulare a motorului de după instalare.");
+    if ($("banci-h")) deseneazaGrup("h", $("banci-h"), "Banca H pornește la prima rulare a motorului de după deploy.");
   }
 
   function deseneazaGrup(grup, c, textGol) {
@@ -130,6 +133,7 @@
     }
     var activ = {};   // "B|ZECUSDC" -> excepție activă
     date.exceptii.active.forEach(function (x) { activ[(x.banca || "B") + "|" + x.simbol] = true; });
+    if (date.h && date.h.activa) activ["H|" + date.h.activa.simbol] = true;
 
     banci.forEach(function (b) {
       var k = el("div", "banca");
@@ -202,12 +206,16 @@
   }
 
   function deseneazaDecizii() {
-    var t = $("decizii");
+    randuriDecizii($("decizii"), date.tranzactii);
+    $("cost-executie").textContent = textCost(date.cost_executie);
+  }
+
+  function randuriDecizii(t, lista) {
     t.textContent = "";
-    if (!date.tranzactii.length) {
+    if (!lista.length) {
       var tr0 = el("tr"); var td0 = el("td", "gol", "Încă nimic."); td0.colSpan = 5; tr0.appendChild(td0); t.appendChild(tr0);
     }
-    date.tranzactii.forEach(function (x) {
+    lista.forEach(function (x) {
       var tr = el("tr");
       tr.appendChild(el("td", "cand", oraInchiderii(x.ora)));
       tr.appendChild(el("td", "", x.motiv));
@@ -218,8 +226,10 @@
       tr.appendChild(el("td", "nr " + clasa(-d), proc(-d, 3)));
       t.appendChild(tr);
     });
-    var c = date.cost_executie;
-    $("cost-executie").textContent = c && c.n
+  }
+
+  function textCost(c) {
+    return c && c.n
       ? "„Față de simulare” = cât de bine ai executat față de închiderea orei, prețul pe care l-ar fi "
         + "folosit simularea (pozitiv = mai bine). Media pe " + c.n + " tranzacții: " + proc(c.medie === null ? null : -c.medie, 3) + "."
       : "";
@@ -251,6 +261,81 @@
       tr.appendChild(el("td", "nr " + clasa(x.rezultat_brut), proc(x.rezultat_brut)));
       t.appendChild(tr);
     });
+  }
+
+  /* ---------------------------------------------------------- banca H (tabul „Panică”) */
+
+  function deseneazaH() {
+    if (!$("h-stare")) return;   // pagină veche din cache, fără tabul H
+    var h = date.h || { activa: null, inchise: [], statistica: { numar: 0 }, tranzactii: [], cost_executie: null };
+    var s = date.semnal.ZECUSDC;
+    var porn = date.banci.some(function (b) { return b.banca === "H"; });
+
+    $("h-ora").textContent = date.ultima_ora ? "ora judecată: " + oraInchiderii(date.ultima_ora) : "";
+    var stare = $("h-stare"), det = $("h-detaliu");
+    stare.className = "h-stare";
+    if (h.activa) {
+      var iese = h.activa.expira + 3600000;
+      var ore = Math.round((iese - Date.now()) / 3600000);
+      stare.textContent = "În ZEC, cu tot capitalul";
+      stare.className = "h-stare stare-semnal";
+      det.textContent = "intrat la " + oraInchiderii(h.activa.pornita) + ", ZEC " + pretText(h.activa.pret_pornire)
+        + " · vinde tot la " + cand(iese) + (ore > 0 ? " (peste ~" + ore + " h)" : "")
+        + (s ? " · la ultima oră ZEC " + pretText(s.pret) + " (" + proc(s.pret / h.activa.pret_pornire - 1, 1) + " față de intrare)" : "");
+    } else if (porn) {
+      stare.textContent = "Pe USDC, așteaptă semnalul";
+      det.textContent = h.inchise.length ? "ultima ieșire: " + oraInchiderii(h.inchise[0].inchisa) : "nicio intrare încă";
+    } else {
+      stare.textContent = "Încă nepornită";
+      det.textContent = "Pornește la prima rulare a motorului de după deploy.";
+    }
+
+    var c = $("h-semnal");
+    c.textContent = "";
+    if (s) {
+      var r1 = el("div", "h-semnal-rand");
+      r1.appendChild(el("span", "mic", "Agitația pe 24 h"));
+      var rang = el("div", "rang");
+      var bara = el("div", "bara-p" + (s.rang >= 0.8 ? " peste" : ""));
+      var u = el("span"); u.style.width = (s.rang * 100) + "%";
+      bara.appendChild(u);
+      rang.appendChild(bara);
+      rang.appendChild(el("span", "mic", nr(s.rang * 100, 0) + "%"));
+      r1.appendChild(rang);
+      c.appendChild(r1);
+      var r2 = el("div", "h-semnal-rand");
+      r2.appendChild(el("span", "mic", "ZEC în 24 h"));
+      r2.appendChild(el("span", clasa(s.r24), proc(s.r24, 1)));
+      c.appendChild(r2);
+      var r3 = el("div", "h-semnal-rand");
+      r3.appendChild(el("span", "mic", "Semnal de panică"));
+      r3.appendChild(s.semnal ? el("span", "stare-semnal", "DA")
+                              : el("span", "", s.rang >= 0.8 ? "nu: agitat, dar în creștere" : "nu: liniștit"));
+      c.appendChild(r3);
+    }
+
+    var st = h.statistica || { numar: 0 };
+    $("h-rezumat").textContent = st.numar
+      ? st.numar + (st.numar === 1 ? " intrare încheiată" : " intrări încheiate") + ": ZEC a făcut în medie "
+        + proc(st.medie) + " în cele 24 h" + (st.abatere !== null ? " (abatere " + nr(st.abatere * 100, 1) + "%"
+        + (st.t !== null ? ", t " + nr(st.t, 1) : "") + ")" : "") + ", " + st.pozitive + " pe plus. Brut, înainte de "
+        + "comision și spread. Din simulare: în medie +1,2%, cu abatere de 8% (pe 2026: +0,7%); la câteva zeci de intrări, marja e mai mare decât efectul."
+      : "";
+    var t = $("h-intrari");
+    if (h.inchise.length) {
+      t.textContent = "";
+      h.inchise.forEach(function (x) {
+        var tr = el("tr");
+        tr.appendChild(el("td", "cand", oraInchiderii(x.pornita)));
+        tr.appendChild(el("td", "cand", oraInchiderii(x.inchisa)));
+        tr.appendChild(el("td", "nr", pretText(x.pret_pornire)));
+        tr.appendChild(el("td", "nr", pretText(x.pret_inchidere)));
+        tr.appendChild(el("td", "nr " + clasa(x.rezultat_brut), proc(x.rezultat_brut)));
+        t.appendChild(tr);
+      });
+    }
+    randuriDecizii($("h-decizii"), h.tranzactii || []);
+    $("h-cost-executie").textContent = textCost(h.cost_executie);
   }
 
   ceruStarea();

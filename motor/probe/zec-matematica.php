@@ -1,6 +1,6 @@
 <?php
 /**
- * Probele băncilor pe ZEC (D, E, F, G). Fără bază de date, fără rețea:
+ * Probele băncilor pe ZEC (D, E, F, G, H). Fără bază de date, fără rețea:
  *
  *     php motor/probe/zec-matematica.php
  *
@@ -133,6 +133,31 @@ foreach (['D', 'E', 'F'] as $b) {
     [$s2, $d] = z_dobanda($b, ['usdc' => 500.0, 'q' => 0.0, 'exc' => []], 1000);
     verifica("banca $b: nicio dobândă", $d === 0.0 && $s2['usdc'] === 500.0, true);
 }
+
+echo "\n=== 9. banca H: 0% ZEC, 100% timp de 24 h după panică ===\n";
+verifica('H pornește cu 10.000 USDC (D–G: cei 1000 ai motorului)', Z_BANCI['H']['capital'], 10000.0);
+verifica('… D nu are capital propriu', isset(Z_BANCI['D']['capital']), false);
+[$h0, $t] = z_pasOra('H', z_stareNoua(10000), 10, false, pret(100), C);
+verifica('fără semnal: nimic', count($t) === 0 && $h0['q'] === 0.0 && $h0['usdc'] === 10000.0, true);
+[$h1, $t] = z_pasOra('H', $h0, 10, true, pret(100), C);
+verifica('semnal -> o cumpărare, ținta 1,00', count($t) === 1 && $t[0]['tinta'] === 1.0, true);
+verifica('… tot USDC-ul: 10000 / (100 · 1,00075) ZEC', $h1['q'], 10000 / 100.075);
+verifica('… USDC rămas ~0', abs($h1['usdc']) < 1e-9, true);
+verifica('… expiră la ora 34', $h1['exc']['expira'], 34);
+[$h2, $t] = z_pasOra('H', $h1, 20, true, pret(150), C);
+verifica('ZEC +50% și semnal în timpul celor 24 h: nimic', count($t), 0);
+verifica('… expirarea rămâne 34', $h2['exc']['expira'], 34);
+[$h3, $t] = z_pasOra('H', $h2, 34, true, pret(120, 121, 119), C);
+verifica('ora 34: vinde tot, la bid', count($t) === 1 && $t[0]['pret'] === 119.0 && abs($h3['q']) < 1e-12, true);
+verifica('… USDC = q · 119 · (1 − 0,00075)', $h3['usdc'], (10000 / 100.075) * 119 * (1 - C), 1e-6);
+verifica('… cu semnal în ora ieșirii: nu reintră', $h3['exc']['activa'], false);
+[$h4, $t] = z_pasOra('H', $h3, 35, true, pret(120), C);
+verifica('ora de după, cu semnal: reintră, expiră la 59', $h4['exc']['activa'] && $h4['exc']['expira'] === 59 && count($t) === 1, true);
+[$h5, $t] = z_pasOra('H', $h0, 10, true, pret(100, 101, 99), C);
+verifica('cumpără la ask: 10000 / (101 · 1,00075) ZEC', $h5['q'], 10000 / (101 * 1.00075));
+verifica('… USDC niciodată sub zero', $h5['usdc'] > -1e-9, true);
+[$s2, $d] = z_dobanda('H', ['usdc' => 10000.0, 'q' => 0.0, 'exc' => []], 1000);
+verifica('H: nicio dobândă', $d === 0.0 && $s2['usdc'] === 10000.0, true);
 
 printf("\n%d probe: %d trecute, %d picate\n", $treceri + $caderi, $treceri, $caderi);
 exit($caderi === 0 ? 0 : 1);
