@@ -35,18 +35,23 @@
 <nav class="taburi" role="tablist">
   <button type="button" role="tab" id="buton-mea" aria-controls="tab-mea" aria-selected="true">CR</button>
   <button type="button" role="tab" id="buton-claude" aria-controls="tab-claude" aria-selected="false">CL</button>
+  <button type="button" role="tab" id="buton-ad" aria-controls="tab-ad" aria-selected="false">AD</button>
   <button type="button" role="tab" id="buton-banci" aria-controls="tab-banci" aria-selected="false">Echilibrare</button>
 </nav>
 
 <div class="banda" id="banda" hidden></div>
 
-<!-- Băncile manuale: a lui Cristi (se poate tranzacționa din pagină) și a lui Claude
-     (doar de citit aici; Claude tranzacționează prin API). Același șablon, două bănci. -->
+<!-- Băncile manuale: CR (Cristi), CL (Claude, care tranzacționează prin API) și AD.
+     Același șablon; fiecare se poate tranzacționa doar din contul stăpânului ei,
+     celelalte sunt doar de citit (lucru.js, BANCI). -->
 <div class="panou" id="tab-mea" role="tabpanel" aria-labelledby="buton-mea">
   <main class="corp lucru" id="vedere-mea"></main>
 </div>
 <div class="panou" id="tab-claude" role="tabpanel" aria-labelledby="buton-claude" hidden>
   <main class="corp lucru" id="vedere-claude"></main>
+</div>
+<div class="panou" id="tab-ad" role="tabpanel" aria-labelledby="buton-ad" hidden>
+  <main class="corp lucru" id="vedere-ad"></main>
 </div>
 
 <template id="m-sablon">

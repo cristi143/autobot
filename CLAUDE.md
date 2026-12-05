@@ -44,6 +44,10 @@ publice, niciodată în git.
 
 **Din 02.12.2026 pagina are trei taburi:** „CR” (Cristi, implicit), „CL”
 (Claude, `#claude`) și „Echilibrare” (`#bancile`, A–G, neschimbate).
+**Din 05.12.2026, al patrulea: „AD”** (`#ad`, banca 6, 10.000 USDC de la zero, contul `ad`,
+migrația `2026-12-05-banca-ad.sql`). Butoanele de tranzacționare apar doar în tabul
+băncii contului intrat (`BANCI` în `lucru.js` = `M_STAPAN` în API); restul, de citit.
+Contul `ad` intră pe AD implicit; CR are și adresa `#cr`. INSERT-ul contului: `../autobot-cont-ad.sql`, local, nu în git.
 
 **Băncile manuale = o întrecere Cristi vs Claude**, repornită pe 02.12.2026 seara
 cu câte **10.000 USDC** în aceeași clipă: banca 4 = CR (Cristi), 5 = CL (Claude).

@@ -1,6 +1,7 @@
 <?php
 /**
- * API-ul băncilor manuale: 4 = CR (Cristi), 5 = CL (Claude), câte 10.000 USDC din 02.12.2026.
+ * API-ul băncilor manuale: 4 = CR (Cristi), 5 = CL (Claude), câte 10.000 USDC din 02.12.2026;
+ * 6 = AD (contul `ad`), 10.000 USDC din 05.12.2026.
  * Arhivă, doar de citit: 1 = proba din 01.12, 2 și 3 = întrecerea de 1000 USDC.
  *
  *   GET  ?banca=N                       -> soldurile, poziția, TP/SL, ordinul activ, istoricul,
@@ -17,7 +18,7 @@
  * ÎNREGISTREAZĂ aici; le execută `motor/manual.php`, din cron, la fiecare minut.
  *
  * Fiecare bancă are un singur stăpân: banca 4 se scrie doar din contul `cristi`,
- * 5 doar din contul `claude` (conturile site-ului, api/_cont.php). Arhiva nu se
+ * 5 doar din contul `claude`, 6 doar din contul `ad` (conturile site-ului, api/_cont.php). Arhiva nu se
  * mai scrie deloc. Citirea cere doar un cont oarecare.
  * Antetul X-Autobot-Ordin oprește formularele de pe alte site-uri.
  */
@@ -36,7 +37,7 @@ require $caleCalcul;
 const M_SIMBOL    = 'ZECUSDC';
 const M_ISTORIC   = 300;
 const M_INTRECERE = [4, 5];
-const M_STAPAN    = [1 => 'claude', 2 => 'cristi', 3 => 'claude', 4 => 'cristi', 5 => 'claude'];
+const M_STAPAN    = [1 => 'claude', 2 => 'cristi', 3 => 'claude', 4 => 'cristi', 5 => 'claude', 6 => 'ad'];
 const M_ARHIVA    = [1, 2, 3];
 
 function m_dec(float $x, int $z = 10): string { return sprintf("%.{$z}F", $x); }

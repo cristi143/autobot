@@ -1,9 +1,10 @@
 /**
- * Băncile manuale — CR (Cristi, banca 4) și CL (Claude, banca 5), câte 10.000 USDC — plus comutarea taburilor.
+ * Băncile manuale — CR (Cristi, banca 4), CL (Claude, banca 5) și AD (banca 6), câte
+ * 10.000 USDC — plus comutarea taburilor.
  *
- * Amândouă se desenează din același șablon (#m-sablon); diferă banca și dacă se
- * poate scrie. Banca lui Claude e doar de citit aici: Claude tranzacționează prin
- * API, iar serverul refuză oricum scrierile din contul altcuiva.
+ * Toate se desenează din același șablon (#m-sablon); diferă banca și dacă se poate
+ * scrie: doar contul stăpânului (BANCI) vede butoanele, celelalte sunt de citit.
+ * Claude tranzacționează prin API, iar serverul refuză oricum scrierile din contul altcuiva.
  *
  * Ordinele „la piață" le execută `api/manual.php` pe loc, la prețul luat de server
  * de la Binance. TP, SL și cumpărarea la preț doar se înregistrează; le execută
@@ -51,6 +52,12 @@
   var miscare = null;     // { pct }: cât se mișcă ZEC pe oră, pentru trailing-ul sugerat
   var vederi = {};
 
+  // Stăpânii, ca în api/manual.php (M_STAPAN); contul intrat îl pune index.php în bara de sus.
+  var BANCI = { 4: { nume: "CR", stapan: "cristi", om: "Cristi" },
+                5: { nume: "CL", stapan: "claude", om: "Claude" },
+                6: { nume: "AD", stapan: "ad", om: "AD" } };
+  var UTILIZATOR = ((document.querySelector(".cont-nume") || {}).textContent || "").trim().toLowerCase();
+
   /* ---------------------------------------------------------- server */
 
   function cere(banca, corp) {
@@ -68,7 +75,8 @@
 
   /* ---------------------------------------------------------- o vedere de bancă */
 
-  function Vedere(radacina, banca, editabila) {
+  function Vedere(radacina, banca) {
+    var info = BANCI[banca], editabila = info.stapan === UTILIZATOR;
     radacina.appendChild($("m-sablon").content.cloneNode(true));
     function r(n) { return radacina.querySelector('[data-r="' + n + '"]'); }
 
@@ -78,10 +86,10 @@
     var cump = { procent: 100, valori: {} };     // formularul de cumpărare la preț (păstrat între redesenări)
     var desenat = null;                          // starea după care s-au construit panourile automate
 
-    r("info-claude").hidden = editabila;
+    r("info-claude").hidden = editabila || banca !== 5;
     r("card-ordin").hidden = !editabila;
     if (!editabila) radacina.querySelector(".m-grila").classList.add("o-coloana");
-    r("automate-sub").textContent = editabila ? "se execută pe server, și cu pagina închisă" : "puse de Claude";
+    r("automate-sub").textContent = editabila ? "se execută pe server, și cu pagina închisă" : "puse de " + info.om;
 
     /* ---- mesaje ---- */
     function mesaj(nume, text, fel, temporar) {
@@ -141,7 +149,7 @@
 
     function sumar() {
       var s = v.stare, b = s.banca, p = s.pozitie;
-      r("titlu").textContent = editabila ? "Banca CR" : "Banca CL";
+      r("titlu").textContent = "Banca " + info.nume;
       var valZec = carte ? b.zec * carte.bid : null;
       var total = valoare(b);
       r("total").textContent = nr(total, 2);
@@ -298,7 +306,7 @@
       if (!(b.zec > 0)) {
         c.appendChild(el("p", "m-auto-gol", editabila
           ? "Nu ai ZEC acum. TP, SL și trailing-ul se pun pe o poziție deschisă — sau le atașezi unui ordin de cumpărare la preț."
-          : "Claude nu are ZEC acum."));
+          : info.om + " nu are ZEC acum."));
         return;
       }
       if (!editabila) {
@@ -463,7 +471,7 @@
         return;
       }
       if (!editabila) {
-        c.appendChild(el("p", "m-auto-gol", "Claude nu are niciun ordin de cumpărare în așteptare."));
+        c.appendChild(el("p", "m-auto-gol", info.om + " nu are niciun ordin de cumpărare în așteptare."));
         var ult = (s.ordine_inchise || [])[0];
         if (ult) c.appendChild(el("p", "m-sub", "Ultimul: " + textOrdin(ult) + " — " + (ult.stare === "executat" ? "executat" : ult.motiv || "anulat")));
         return;
@@ -770,26 +778,30 @@
 
   /* ---------------------------------------------------------- taburi */
 
-  // Adresa: nimic = banca mea, #claude, #bancile. Nu #banci: există un element cu
-  // id="banci", iar browserul ar sări direct la el, cu bara de sus ieșită din ecran.
-  var TABURI = { mea: "tab-mea", claude: "tab-claude", bancile: "tab-banci" };
-  var BUTOANE = { mea: "buton-mea", claude: "buton-claude", bancile: "buton-banci" };
-  var tabActiv = "mea";
+  // Adresa: nimic = banca contului intrat (CR pentru cristi și claude, AD pentru ad),
+  // #cr, #claude, #ad, #bancile. Nu #banci: există un element cu id="banci", iar
+  // browserul ar sări direct la el, cu bara de sus ieșită din ecran.
+  var TABURI = { mea: "tab-mea", claude: "tab-claude", ad: "tab-ad", bancile: "tab-banci" };
+  var BUTOANE = { mea: "buton-mea", claude: "buton-claude", ad: "buton-ad", bancile: "buton-banci" };
+  var IMPLICIT = UTILIZATOR === "ad" ? "ad" : "mea";
+  var tabActiv = IMPLICIT;
 
   function alegeTab(nume, scrieAdresa) {
-    if (!TABURI[nume]) nume = "mea";
+    if (nume === "cr") nume = "mea";
+    if (!TABURI[nume]) nume = IMPLICIT;
     tabActiv = nume;
     Object.keys(TABURI).forEach(function (t) {
       $(TABURI[t]).hidden = t !== nume;
       $(BUTOANE[t]).setAttribute("aria-selected", t === nume ? "true" : "false");
     });
     document.body.classList.toggle("pe-lucru", nume !== "bancile");
-    if (scrieAdresa) history.replaceState(null, "", nume === "mea" ? location.pathname : "#" + nume);
+    if (scrieAdresa) history.replaceState(null, "", nume === IMPLICIT ? location.pathname : "#" + (nume === "mea" ? "cr" : nume));
     if (vederi[nume]) vederi[nume].incarca();
   }
 
-  vederi.mea = Vedere($("vedere-mea"), 4, true);
-  vederi.claude = Vedere($("vedere-claude"), 5, false);
+  vederi.mea = Vedere($("vedere-mea"), 4);
+  vederi.claude = Vedere($("vedere-claude"), 5);
+  vederi.ad = Vedere($("vedere-ad"), 6);
 
   Object.keys(BUTOANE).forEach(function (t) { $(BUTOANE[t]).addEventListener("click", function () { alegeTab(t, true); }); });
   window.addEventListener("hashchange", function () { alegeTab(location.hash.slice(1), false); });
