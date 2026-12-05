@@ -309,6 +309,7 @@
       }
       c.appendChild(el("p", "m-auto-explicatie", "TP, SL și trailing-ul stau active deodată: primul prag atins vinde tot "
         + "și le șterge pe toate. Gol = nu face nimic."));
+      c.appendChild(recomandareRand(function () { return v.stare.pozitie.pret_mediu; }, s.comision / 100));
       c.appendChild(campPret("Take profit", "tp", b.tp, "tp", null,
         "setat — Plafon. Când ZEC urcă până aici, se vinde tot, chiar dacă trailing-ul ar fi lăsat câștigul să crească."));
       c.appendChild(campPret("Stop loss", "sl", b.sl, "sl", null,
@@ -485,6 +486,10 @@
         pr.appendChild(bt);
       });
       c.appendChild(pr);
+      c.appendChild(recomandareRand(function () {
+        var p = formularCumpara().pret;
+        return p > 0 ? p * (1 + s.comision / 100) : null;        // cumpărarea plătește și ea comision
+      }, s.comision / 100));
       var dub = el("div", "m-auto-dublu");
       dub.appendChild(campPret("TP (opțional)", "tp", null, "tp"));
       dub.appendChild(campPret("SL (opțional)", "sl", null, "sl"));
@@ -534,6 +539,7 @@
 
     function actualizeazaCumpara() {
       var c = r("panou-cumpara"); if (!c.querySelector('[data-c="pret"]')) return;
+      var rec = c.querySelector(".m-recomandare"); if (rec && rec.umple) rec.umple();
       var f = formularCumpara();
       var ind = c.querySelector(".m-auto-camp.pret .m-auto-indiciu");
       if (f.pret === null || isNaN(f.pret) || !carte) ind.textContent = "Sub prețul de acum = limită (la scădere); peste = stop (la spargere).";
@@ -668,8 +674,11 @@
         }
         var pct = s / 24 / c[c.length - 1].c * 100;
         if (!(pct > 0)) throw new Error("mișcare invalidă");
-        miscare = { pct: pct };
-        Array.prototype.forEach.call(document.querySelectorAll(".m-sugestie"), umpleSugestie);
+        // minimul ultimelor ~24 de ore: 24 de lumânări închise + cea deschisă
+        var min24 = Math.min.apply(null, k.slice(-25).map(function (x) { return +x[3]; }));
+        miscare = { pct: pct, min24: min24 };
+        Array.prototype.forEach.call(document.querySelectorAll(".m-sugestie:not(.m-recomandare)"), umpleSugestie);
+        Array.prototype.forEach.call(document.querySelectorAll(".m-recomandare"), function (d) { if (d.umple) d.umple(); });
       })
       .catch(function () {});
   }
@@ -711,6 +720,52 @@
     b.textContent = "Pune " + s + "%";
     b.hidden = false;
     if (d.laSugestie) d.laSugestie();
+  }
+
+  /* ---------------------------------------------------------- recomandarea pentru o poziție */
+
+  // Reguli alese de Cristi pe 05.12.2026 — o formalizare, NETESTATĂ pe istoric:
+  //   trailing = sugestia (2,5 × mișcarea pe oră);
+  //   SL = 1% sub minimul pe 24h, dar nu mai aproape de intrare de 2 × mișcarea pe oră;
+  //   pornirea = prețul la care primul prag al trailing-ului e deja peste intrare
+  //   (cu comisionul vânzării), rotunjit în sus la 5. TP rămâne cum e.
+  // `cost` = prețul pe 1 ZEC cu comisionul cumpărării; `f` = comisionul pe o parte.
+  function recomandare(cost, f) {
+    if (!miscare || !(cost > 0)) return null;
+    var pct = trailSugerat(), m = miscare.pct / 100;
+    return { pct: pct,
+             sl: Math.floor(Math.min(miscare.min24 * 0.99, cost * (1 - 2 * m))),
+             act: Math.ceil(cost * (1 + f) / (1 - pct / 100) / 5) * 5 };
+  }
+
+  // Rândul cu recomandarea și butonul care completează SL, trailing și pornirea din
+  // formularul în care stă. Nu salvează. `intrare()` = costul pe 1 ZEC sau null.
+  function recomandareRand(intrare, f) {
+    var d = el("div", "m-sugestie m-recomandare");
+    d.appendChild(el("span", "m-sugestie-text"));
+    var rand = el("div", "m-sugestie-rand");
+    var b = el("button", "m-sugestie-buton", "Pune recomandarea"); b.type = "button";
+    b.title = "Completează SL, trailing și pornirea; TP rămâne cum e. Verifici și salvezi tu.";
+    b.addEventListener("click", function () {
+      var x = recomandare(intrare(), f), c = d.parentNode;
+      if (!x || !c) return;
+      [["sl", pretCamp(x.sl)], ["trail_pct", procentText(x.pct)], ["trail_activare", pretCamp(x.act)]].forEach(function (p) {
+        var i = c.querySelector('[data-c="' + p[0] + '"]');
+        if (i) { i.value = p[1]; i.dispatchEvent(new Event("input")); }
+      });
+    });
+    rand.appendChild(b);
+    d.appendChild(rand);
+    d.umple = function () {
+      var x = recomandare(intrare(), f);
+      b.hidden = !x;
+      d.querySelector(".m-sugestie-text").textContent = x
+        ? "Recomandare: SL " + nr(x.sl, 0) + " · trailing " + procentText(x.pct) + " · pornește la " + nr(x.act, 0)
+          + " (de aici, pragul trailing-ului e peste intrare)."
+        : (miscare ? "Recomandare: scrie prețul și o calculez." : "Recomandare: se calculează cât se mișcă ZEC pe oră…");
+    };
+    d.umple();
+    return d;
   }
 
   /* ---------------------------------------------------------- taburi */
