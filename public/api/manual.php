@@ -6,8 +6,9 @@
  *   GET  ?banca=N                       -> soldurile, poziția, TP/SL, ordinul activ, istoricul,
  *                                          plus scorul ambelor bănci (`intrecere`)
  *   POST {banca, actiune:'piata',      parte:'buy'|'sell', mod:'procent'|'suma', valoare, nota?}
- *   POST {banca, actiune:'tpsl',       tp:pret|null, sl:pret|null, trail_pct:%|null, trail_activare:pret|null}
- *        (o cheie lipsă = șters, ca la TP/SL)
+ *   POST {banca, actiune:'tpsl',       tp:pret|null, sl:pret|null, trail_pct:%|null, trail_activare:pret|null,
+ *                                       trail_auto?:bool}
+ *        (o cheie lipsă = șters, ca la TP/SL; trail_auto = executorul ține distanța la cea sugerată)
  *   POST {banca, actiune:'cumpara_la', pret, mod, valoare, tp?, sl?, trail_pct?, trail_activare?, nota?}
  *   POST {banca, actiune:'anuleaza'}   -> retrage cumpărarea la preț
  *
@@ -109,7 +110,7 @@ function m_stare(PDO $pdo, int $banca): array {
             'tp' => m_fl($b['tp']), 'sl' => m_fl($b['sl']),
             'trail' => $b['trail_pct'] === null ? null : [
                 'pct' => (float)$b['trail_pct'], 'activare' => m_fl($b['trail_activare']),
-                'varf' => m_fl($b['trail_varf']),
+                'varf' => m_fl($b['trail_varf']), 'auto' => !empty($b['trail_auto']),
                 'prag' => m_trailStop(['pct' => (float)$b['trail_pct'], 'varf' => m_fl($b['trail_varf'])])],
             'verificat_pana' => $b['verificat_pana'] === null ? null : (int)$b['verificat_pana'],
         ],
@@ -213,7 +214,7 @@ try {
         // fără ZEC nu mai e poziție: TP și SL nu mai au ce păzi
         $golit = $o['zec'] <= 0;
         $pdo->prepare("UPDATE m_banci SET usdc = ?, zec = ?, actualizat_la = ?"
-                      . ($golit ? ", tp = NULL, sl = NULL, trail_pct = NULL, trail_activare = NULL, trail_varf = NULL, tpsl_de_la = NULL" : "")
+                      . ($golit ? ", tp = NULL, sl = NULL, trail_pct = NULL, trail_activare = NULL, trail_varf = NULL, trail_auto = 0, tpsl_de_la = NULL" : "")
                       . " WHERE id = ?")
             ->execute([m_dec($o['usdc']), m_dec($o['zec']), $acum, $banca]);
         $mesaj = ($o['parte'] === 'buy' ? 'Cumpărat ' : 'Vândut ') . number_format($o['cantitate'], 4, ',', '.')
@@ -248,13 +249,15 @@ try {
         if ($e = m_verificaTpSl($tpNou, $slNou, $carte['bid'])) $nu($e);
         if ($tp !== null && $sl !== null && $sl >= $tp) $nu('Stop loss trebuie să fie sub take profit.');
         $nimic = $tp === null && $sl === null && $trail === null;
-        $pdo->prepare("UPDATE m_banci SET tp = ?, sl = ?, trail_pct = ?, trail_activare = ?, trail_varf = ?,
+        $auto = $trail !== null && !empty($in['trail_auto']);
+        $pdo->prepare("UPDATE m_banci SET tp = ?, sl = ?, trail_pct = ?, trail_activare = ?, trail_varf = ?, trail_auto = ?,
                        tpsl_de_la = ?, actualizat_la = ? WHERE id = ?")
             ->execute([m_decN($tp), m_decN($sl), $trail === null ? null : m_dec($trail['pct'], 3),
-                       m_decN($trail['activare'] ?? null), m_decN($trail['varf'] ?? null), $nimic ? null : $acum, $acum, $banca]);
+                       m_decN($trail['activare'] ?? null), m_decN($trail['varf'] ?? null), $auto ? 1 : 0,
+                       $nimic ? null : $acum, $acum, $banca]);
         $mesaj = $nimic ? 'TP, SL și trailing șterse.'
                : 'Salvat: ' . ($tp !== null ? 'TP ' . m_nr($tp) : 'fără TP') . ' · ' . ($sl !== null ? 'SL ' . m_nr($sl) : 'fără SL')
-                 . ' · ' . ($trail !== null ? m_trailText($trail['pct'], $trail['activare']) : 'fără trailing') . '.';
+                 . ' · ' . ($trail !== null ? m_trailText($trail['pct'], $trail['activare']) . ($auto ? ' (auto-update)' : '') : 'fără trailing') . '.';
     }
 
     if ($actiune === 'cumpara_la') {

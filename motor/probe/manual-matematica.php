@@ -182,6 +182,28 @@ $fara = $tp0; $fara['zec'] = 0.0;
 $r = m_pasMinut($fara, ['t' => 1, 'o' => 100, 'h' => 100, 'l' => 50], $f);
 eq('fără ZEC, trailing-ul nu face nimic', count($r['evenimente']), 0);
 
+echo "Trailing auto-update\n";
+$c = [['h' => 100.0, 'l' => 100.0, 'c' => 100.0]];
+for ($i = 0; $i < 24; $i++) $c[] = ['h' => 102.0, 'l' => 98.0, 'c' => 100.0];
+eq('mișcare: 24 de ore cu 4 de sus până jos la 100 = 4%', m_miscarePeOra($c), 4.0);
+eq('mișcare: sub 25 de lumânări = null', m_miscarePeOra(array_slice($c, 1)), null);
+$g = $c; $g[24] = ['h' => 91.0, 'l' => 90.0, 'c' => 90.0];    // ultima: gol de 10 sub închiderea de 100
+eq('mișcare: golul de la închiderea dinainte intră (true range)', m_miscarePeOra($g), (23 * 4 + 10) / 24 / 90 * 100);
+eq('sugerat: 4% × 2,5 = 10%', m_trailSugerat(4.0), 10.0);
+eq('sugerat: 5,53% × 2,5 = 13,8 → 14%', m_trailSugerat(5.53), 14.0);
+eq('sugerat: 5,7% × 2,5 = 14,25 → 14,5%', m_trailSugerat(5.7), 14.5);
+eq('sugerat: jumătatea urcă (5,5 × 2,5 = 13,75 → 14)', m_trailSugerat(5.5), 14.0);
+eq('sugerat: minim 0,5%', m_trailSugerat(0.01), 0.5);
+eq('sugerat: maxim 50%', m_trailSugerat(40.0), 50.0);
+$t = ['pct' => 15.0, 'activare' => null, 'varf' => 840.0];
+eq('auto: mai larg, vârful rămâne', m_trailAuto($t, 16.0, 800.0), ['pct' => 16.0, 'activare' => null, 'varf' => 840.0]);
+eq('auto: mai strâns, prag 756 sub prețul 800: se schimbă', m_trailAuto($t, 10.0, 800.0)['pct'], 10.0);
+eq('auto: mai strâns, prag 756 peste prețul 750: rămâne 15%', m_trailAuto($t, 10.0, 750.0), $t);
+eq('auto: prag exact la preț: rămâne', m_trailAuto($t, 10.0, 756.0)['pct'], 15.0);
+eq('auto: aceeași valoare: neschimbat', m_trailAuto($t, 15.0, 800.0), $t);
+$a = ['pct' => 15.0, 'activare' => 1000.0, 'varf' => null];
+eq('auto: trailing care așteaptă activarea se schimbă oricum', m_trailAuto($a, 5.0, 800.0)['pct'], 5.0);
+
 echo "Verificări TP/SL\n";
 eq('TP sub preț: refuzat', m_verificaTpSl(99.0, null, 100.0) !== null, true);
 eq('SL peste preț: refuzat', m_verificaTpSl(null, 101.0, 100.0) !== null, true);

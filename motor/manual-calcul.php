@@ -176,6 +176,39 @@ function m_trailPornit(float $pct, ?float $activare, float $pret): array {
             'varf' => $activare === null || $pret >= $activare ? $pret : null];
 }
 
+/**
+ * Cât se mișcă ZEC pe oră, în % din preț: media true range-ului pe ultimele 24 de
+ * lumânări de 1h ÎNCHISE (ATR pe 24), raportată la ultima închidere. `$c` = [['h','l','c'], …],
+ * cea mai veche întâi, cel puțin 25. Aceeași socoteală ca pagina (lucru.js, cereMiscarea).
+ */
+function m_miscarePeOra(array $c): ?float {
+    $n = count($c);
+    if ($n < 25) return null;
+    $s = 0.0;
+    for ($i = $n - 24; $i < $n; $i++) {
+        $s += max($c[$i]['h'] - $c[$i]['l'], abs($c[$i]['h'] - $c[$i - 1]['c']), abs($c[$i]['l'] - $c[$i - 1]['c']));
+    }
+    $pct = $s / 24 / $c[$n - 1]['c'] * 100;
+    return $pct > 0 ? $pct : null;
+}
+
+/** Trailing-ul sugerat: 2,5 × mișcarea pe oră, rotunjit la 0,5%, între 0,5% și 50%. */
+function m_trailSugerat(float $miscare): float {
+    return min(50.0, max(0.5, floor($miscare * 2.5 * 2 + 0.5) / 2));
+}
+
+/**
+ * Auto-update: trailing-ul ia distanța sugerată, păstrându-și vârful. Dacă pragul nou
+ * ar ajunge la prețul de acum sau peste (s-ar vinde pe loc), rămâne distanța veche:
+ * auto-update nu vinde niciodată singur.
+ */
+function m_trailAuto(array $t, float $sugerat, float $pret): array {
+    if (abs((float)$t['pct'] - $sugerat) < 1e-9) return $t;
+    $n = $t; $n['pct'] = $sugerat;
+    $prag = m_trailStop($n);
+    return $prag !== null && $prag >= $pret ? $t : $n;
+}
+
 function m_verificaTrail(?float $pct, ?float $activare): ?string {
     if ($pct === null) return $activare !== null ? 'Activarea are nevoie și de distanța trailing-ului (%).' : null;
     if (!($pct >= 0.1 && $pct <= 50)) return 'Distanța trailing-ului trebuie să fie între 0,1% și 50%.';

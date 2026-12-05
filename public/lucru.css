@@ -222,6 +222,9 @@
   border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text);
 }
 .m-sugestie-buton:hover { border-color: var(--muted); }
+.m-sugestie-rand { flex-basis: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 1rem; }
+.m-sugestie-auto { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; color: var(--text); font-weight: 600; }
+.m-sugestie-auto input { margin: 0; cursor: pointer; }
 .m-procente.mic button { padding: 0.35rem 0; font-size: 0.8rem; }
 
 .m-auto-citire { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; }

@@ -4,6 +4,8 @@
  *
  * Execută ce au cerut oamenii (Cristi) și Claude din pagină / API:
  * take profit, stop loss, trailing și cumpărarea la preț. Nu ia nicio decizie proprie.
+ * Singura potrivire automată e cea cerută din pagină: trailing-ul cu „auto-update” ia
+ * distanța sugerată (2,5 × cât se mișcă ZEC pe oră), fără să vândă vreodată din cauza ei.
  *
  * O RULARE:
  *   1. pentru fiecare bancă, de la ultimul minut verificat (`verificat_pana`)
@@ -76,8 +78,25 @@ if ($deLa <= $ultimInchis) {
     foreach ($k as $x) {
         $t = (int)$x[0];
         if ($t < $deLa || $t > $ultimInchis) continue;
-        $lum[] = ['t' => $t, 'o' => (float)$x[1], 'h' => (float)$x[2], 'l' => (float)$x[3]];
+        $lum[] = ['t' => $t, 'o' => (float)$x[1], 'h' => (float)$x[2], 'l' => (float)$x[3], 'c' => (float)$x[4]];
     }
+}
+
+/* ---- trailing-ul sugerat, cerut doar dacă vreo bancă are auto-update ---- */
+$sugerat = false;                                   // false = necerut; null = n-a mers
+function trailSugerat(): ?float {
+    if ($fis = getenv('AUTOBOT_ORE')) {
+        $k = json_decode((string)file_get_contents($fis), true);
+    } else {
+        $ch = curl_init('https://api.binance.com/api/v3/klines?symbol=' . SIMBOL . '&interval=1h&limit=26');
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_SSL_VERIFYPEER => true]);
+        $r = curl_exec($ch); $cod = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+        $k = $cod === 200 ? json_decode((string)$r, true) : null;
+    }
+    if (!is_array($k)) { fwrite(STDERR, "Binance 1h: fără date, auto-update sărit\n"); return null; }
+    $c = array_map(fn($x) => ['h' => (float)$x[2], 'l' => (float)$x[3], 'c' => (float)$x[4]], array_slice($k, 0, -1));  // ultima e încă deschisă
+    $m = m_miscarePeOra($c);
+    return $m === null ? null : m_trailSugerat($m);
 }
 
 /* ---- fiecare bancă, în tranzacția ei ---- */
@@ -152,9 +171,24 @@ foreach ($banci as $bRand) {
         }
     }
 
+    // auto-update: după minutele de azi, cu vârful la zi; prețul = închiderea ultimului minut
+    $areAuto = array_key_exists('trail_auto', $b);          // coloana vine din migrația 2026-12-05
+    $auto = $areAuto && (int)$b['trail_auto'] === 1 && $s['trail'] !== null;
+    if ($auto && $s['zec'] > 0 && $lum) {
+        if ($sugerat === false) $sugerat = trailSugerat();
+        if ($sugerat !== null) {
+            $nou = m_trailAuto($s['trail'], $sugerat, end($lum)['c']);
+            if (abs($nou['pct'] - $s['trail']['pct']) > 1e-9) {
+                spune("banca $id: trailing auto " . m_procentText($s['trail']['pct']) . ' → ' . m_procentText($nou['pct']));
+                $s['trail'] = $nou;
+            }
+        }
+    }
+
     $t = $s['trail'];
     $sql = "UPDATE m_banci SET verificat_pana = ?, trail_pct = ?, trail_activare = ?, trail_varf = ?";
     $par = [$ultim, $t === null ? null : dec($t['pct'], 3), $t === null ? null : decN($t['activare']), $t === null ? null : decN($t['varf'])];
+    if ($areAuto) { $sql .= ", trail_auto = ?"; $par[] = $auto ? 1 : 0; }    // fără trailing, fără auto
     if ($schimbat) {
         $sql .= ", usdc = ?, zec = ?, tp = ?, sl = ?, tpsl_de_la = ?, actualizat_la = ?";
         array_push($par, dec($s['usdc']), dec($s['zec']), decN($s['tp']), decN($s['sl']),

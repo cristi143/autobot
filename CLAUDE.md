@@ -67,6 +67,11 @@ Arhivă, doar de citit (`M_ARHIVA`): 1 = proba din 01.12, 2 și 3 = întrecerea 
   dinaintea minutului, apoi vârful urcă după high (fără vânzări pe fitiluri ghicite).
   Sub câmpurile de trailing, pagina arată cât se mișcă ZEC pe oră (ATR pe 24 de
   lumânări de 1h, din Binance, la 5 min) și sugerează 2,5 × atât, cu buton „Pune X%” (04.12.2026).
+- **Auto-update** (05.12.2026, migrația `2026-12-05-trailing-auto.sql`, coloana `trail_auto`):
+  bifa de lângă „Pune X%”. Executorul recalculează sugestia (aceeași socoteală,
+  `m_miscarePeOra` + `m_trailSugerat`) și schimbă distanța, vârful rămâne. Nu o schimbă
+  dacă pragul nou ar fi ≥ ultima închidere de 1 minut (`m_trailAuto`): auto-update nu vinde
+  singur. Fără trailing, `trail_auto` revine la 0. Executorul merge și fără coloană.
 - Calcule pure în `motor/manual-calcul.php` (folosite și de API), probă
   `motor/probe/manual-matematica.php` (68).
 - În capul ambelor taburi: prețul curent ZECUSDC (ticker/24hr Binance, la 3 s); scorul întrecerii a fost scos (02.12.2026), API-ul încă trimite `intrecere`.

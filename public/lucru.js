@@ -312,7 +312,25 @@
       dub.appendChild(campPret("Trailing", "trail_pct", b.trail ? b.trail.pct : null, "tr", "%"));
       dub.appendChild(campPret("Pornește la (opțional)", "trail_activare", b.trail ? b.trail.activare : null, "ta"));
       c.appendChild(dub);
-      c.appendChild(sugestieTrail());
+      var sug = sugestieTrail(true);
+      c.appendChild(sug);
+      var bifa = sug.querySelector('[data-c="trail_auto"]'), campTr = c.querySelector('[data-c="trail_pct"]');
+      bifa.checked = !!(b.trail && b.trail.auto);
+      campTr.readOnly = bifa.checked;
+      // Bifat: câmpul ia valoarea sugerată și o ține la zi cât formularul e nesalvat;
+      // după salvare, executorul de pe server o schimbă singur.
+      function puneSugerat() {
+        if (!bifa.checked || !miscare) return;
+        var x = procentText(trailSugerat());
+        if (campTr.value !== x) { campTr.value = x; tpslMurdar = true; actualizeazaIndicii(); }
+      }
+      sug.laSugestie = function () { if (tpslMurdar) puneSugerat(); };
+      bifa.addEventListener("change", function () {
+        tpslMurdar = true;
+        campTr.readOnly = bifa.checked;
+        puneSugerat();
+        actualizeazaIndicii();
+      });
       var btn = el("div", "m-auto-butoane");
       var salv = el("button", "m-buton principal", "Salvează"); salv.type = "button"; salv.setAttribute("data-c", "salveaza");
       btn.appendChild(salv);
@@ -321,6 +339,7 @@
       actualizeazaIndicii();
 
       Array.prototype.forEach.call(c.querySelectorAll("input"), function (i) {
+        if (i.type === "checkbox") return;
         i.addEventListener("input", function () { tpslMurdar = true; actualizeazaIndicii(); });
         i.addEventListener("keydown", function (ev) { if (ev.key === "Enter") salveazaTpSl(); });
       });
@@ -343,7 +362,7 @@
       var d = el("div", "m-auto-citire");
       d.appendChild(el("span", "m-auto-eticheta", "Trailing"));
       if (!t) { d.appendChild(el("b", "", "nesetat")); return d; }
-      d.appendChild(el("b", "minus", textTrail(t.pct, t.activare)));
+      d.appendChild(el("b", "minus", textTrail(t.pct, t.activare) + (t.auto ? " · auto-update" : "")));
       if (t.prag !== null) {
         d.setAttribute("data-pret", t.prag);
         d.appendChild(el("span", "m-auto-indiciu", indiciuPrag(t.prag)));
@@ -392,9 +411,11 @@
       var c = r("panou-tpsl");
       var q = function (k) { return citeste(c.querySelector('[data-c="' + k + '"]').value); };
       var tp = q("tp"), sl = q("sl"), tpc = q("trail_pct"), tac = q("trail_activare");
+      var auto = c.querySelector('[data-c="trail_auto"]').checked;
       if ([tp, sl, tpc, tac].some(function (x) { return x !== null && isNaN(x); })) { mesaj("mesaj-auto", "Număr greșit.", "rau", false); return; }
       if (tac !== null && tpc === null) { mesaj("mesaj-auto", "Activarea are nevoie și de distanța trailing-ului (%).", "rau", false); return; }
-      trimiteLa({ actiune: "tpsl", tp: tp, sl: sl, trail_pct: tpc, trail_activare: tac }, "mesaj-auto")
+      if (auto && tpc === null) { mesaj("mesaj-auto", "Auto-update are nevoie de un trailing (%).", "rau", false); return; }
+      trimiteLa({ actiune: "tpsl", tp: tp, sl: sl, trail_pct: tpc, trail_activare: tac, trail_auto: auto }, "mesaj-auto")
         .then(function () { tpslMurdar = false; desenat = null; if (document.activeElement) document.activeElement.blur(); v.deseneaza(); }, function () {});
     }
 
@@ -645,9 +666,11 @@
   function trailSugerat() { return Math.min(50, Math.max(0.5, Math.round(miscare.pct * 2.5 * 2) / 2)); }
   function procentText(x) { return nr(x, x % 1 ? 1 : 0); }
 
-  function sugestieTrail() {
+  // cuAuto: lângă buton, bifa „auto-update” (doar la poziția deschisă, nu la cumpărarea la preț).
+  function sugestieTrail(cuAuto) {
     var d = el("div", "m-sugestie");
     d.appendChild(el("span", "m-sugestie-text"));
+    var rand = el("div", "m-sugestie-rand");
     var b = el("button", "m-sugestie-buton"); b.type = "button";
     b.addEventListener("click", function () {
       var i = d.parentNode && d.parentNode.querySelector('[data-c="trail_pct"]');
@@ -656,7 +679,16 @@
       i.dispatchEvent(new Event("input"));
       i.focus();
     });
-    d.appendChild(b);
+    rand.appendChild(b);
+    if (cuAuto) {
+      var l = el("label", "m-sugestie-auto");
+      var x = el("input"); x.type = "checkbox"; x.setAttribute("data-c", "trail_auto");
+      l.appendChild(x); l.appendChild(document.createTextNode("auto-update"));
+      l.title = "Trailing-ul ia singur valoarea sugerată când se schimbă (o face serverul, la fiecare minut). "
+        + "Nu o ia dacă pragul nou ar trece peste prețul de acum: auto-update nu vinde singur.";
+      rand.appendChild(l);
+    }
+    d.appendChild(rand);
     umpleSugestie(d);
     return d;
   }
@@ -668,6 +700,7 @@
       + "Trailing sugerat: ~" + s + "%, de 2,5 ori atât; mai strâns, îl atinge zgomotul.";
     b.textContent = "Pune " + s + "%";
     b.hidden = false;
+    if (d.laSugestie) d.laSugestie();
   }
 
   /* ---------------------------------------------------------- taburi */
