@@ -270,21 +270,19 @@
     }
 
     // Ce înseamnă un prag pentru poziția de acum, pe trei rânduri: unde se vinde și % față de
-    // intrare; câștigul net la vânzare; cât mai are prețul până acolo. `cap` înlocuiește primul
-    // început („se vinde la X”); `pornire` = prețul de pornire al trailing-ului, nu o vânzare.
-    function indiciuPrag(pret, cap, pornire) {
+    // intrare; câștigul net la vânzare; cât mai are prețul până acolo.
+    // `pornire` = prețul de pornire al trailing-ului, nu o vânzare.
+    function indiciuPrag(pret, pornire) {
       var s = v.stare, b = s.banca, p = s.pozitie, f = s.comision / 100;
       if (!(pret > 0) || !p.cost) return "";
       var net = b.zec * pret * (1 - f) - p.cost;
-      var t = (cap || (pornire ? "pornește la " : "se vinde la ") + nr(pret, 2))
-        + " | " + semn((pret / p.pret_mediu - 1) * 100, 2) + "% față de intrare";
+      var t = (pornire ? "pornește la " : "se vinde la ") + nr(pret, 2)
+        + " (" + semn((pret / p.pret_mediu - 1) * 100, 2) + "% față de intrare)";
       if (!pornire) t += "\ncâștig: " + semn(net, 2);
       if (carte) t += "\n" + (pornire ? "distanța până la pornire: " : "distanța de vânzarea automată: ")
         + semn((pret / carte.bid - 1) * 100, 1) + "%";
       return t;
     }
-
-    function capTrail(prag, varf) { return "se vinde la " + nr(prag, 2) + " (vârf " + nr(varf, 2) + ")"; }
 
     function panouTpSl() {
       var s = v.stare, b = s.banca, c = r("panou-tpsl");
@@ -348,7 +346,7 @@
       d.appendChild(el("b", "minus", textTrail(t.pct, t.activare)));
       if (t.prag !== null) {
         d.setAttribute("data-pret", t.prag);
-        d.appendChild(el("span", "m-auto-indiciu", indiciuPrag(t.prag, capTrail(t.prag, t.varf))));
+        d.appendChild(el("span", "m-auto-indiciu", indiciuPrag(t.prag)));
       } else {
         d.appendChild(el("span", "m-auto-indiciu", "așteaptă să urce prețul la " + nr(t.activare, 2)));
       }
@@ -356,10 +354,8 @@
     }
 
     function actualizeazaCitire() {
-      var t = v.stare && v.stare.banca.trail;
       Array.prototype.forEach.call(r("panou-tpsl").querySelectorAll(".m-auto-citire[data-pret]"), function (d) {
-        var x = +d.getAttribute("data-pret");
-        d.querySelector(".m-auto-indiciu").textContent = indiciuPrag(x, t && t.prag === x ? capTrail(t.prag, t.varf) : null);
+        d.querySelector(".m-auto-indiciu").textContent = indiciuPrag(+d.getAttribute("data-pret"));
       });
     }
 
@@ -375,12 +371,12 @@
           else if (act !== null && isNaN(act)) t = "";
           else {
             var p = pragTrail(x, act);
-            t = !p ? "" : p.pornit ? indiciuPrag(p.prag, capTrail(p.prag, p.varf))
+            t = !p ? "" : p.pornit ? indiciuPrag(p.prag)
                                    : "pornește la " + nr(act, 2) + "; atunci pragul e " + nr(p.prag, 2) + ", apoi urcă după preț";
           }
           l.querySelector(".m-camp").classList.toggle("gresit", x !== null && !bun);
         } else if (k === "trail_activare") {
-          t = x === null ? "gol = pornește de la prețul de acum" : (isNaN(x) ? "preț greșit" : indiciuPrag(x, null, true));
+          t = x === null ? "gol = pornește de la prețul de acum" : (isNaN(x) ? "preț greșit" : indiciuPrag(x, true));
           l.querySelector(".m-camp").classList.toggle("gresit", isNaN(x));
         } else {
           t = x === null ? "nesetat — nu se vinde automat" : (isNaN(x) ? "preț greșit" : indiciuPrag(x));
