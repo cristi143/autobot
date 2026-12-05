@@ -207,6 +207,7 @@
 .m-auto-camp.sl .m-auto-eticheta { color: var(--jos); }
 .m-auto-camp.tr .m-auto-eticheta { color: var(--jos); }
 .m-auto-indiciu { font-size: 0.74rem; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 1.1em; white-space: pre-line; }
+.m-auto-explicatie { font-size: 0.72rem; color: var(--muted); font-style: italic; line-height: 1.35; margin: 0; }
 .m-camp.mic { margin-top: 0; }
 .m-camp.mic input { font-size: 1.05rem; padding: 0.5rem 0.75rem; }
 .m-camp.mic .m-camp-unitate { padding-right: 0.75rem; font-size: 0.78rem; }

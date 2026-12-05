@@ -242,7 +242,7 @@
     }
 
     /* ---- TP / SL ---- */
-    function campPret(eticheta, cheie, valoareInit, cls, unitate) {
+    function campPret(eticheta, cheie, valoareInit, cls, unitate, explicatie) {
       var l = el("label", "m-auto-camp " + cls);
       l.appendChild(el("span", "m-auto-eticheta", eticheta));
       var c = el("span", "m-camp mic");
@@ -251,6 +251,7 @@
       c.appendChild(i); c.appendChild(el("span", "m-camp-unitate", unitate || "USDC"));
       l.appendChild(c);
       l.appendChild(el("span", "m-auto-indiciu"));
+      if (explicatie) l.appendChild(el("span", "m-auto-explicatie", explicatie));
       return l;
     }
 
@@ -306,8 +307,13 @@
         c.appendChild(randTrail(b.trail));
         return;
       }
-      c.appendChild(campPret("Take profit", "tp", b.tp, "tp"));
-      c.appendChild(campPret("Stop loss", "sl", b.sl, "sl"));
+      c.appendChild(el("p", "m-auto-explicatie", "TP, SL și trailing-ul stau active deodată: primul prag atins vinde tot "
+        + "și le șterge pe toate. Gol = nu face nimic."));
+      c.appendChild(campPret("Take profit", "tp", b.tp, "tp", null,
+        "Plafonul. Când ZEC urcă până aici, se vinde tot, chiar dacă trailing-ul ar fi lăsat câștigul să crească."));
+      c.appendChild(campPret("Stop loss", "sl", b.sl, "sl", null,
+        "Podeaua. Pe scădere se vinde la cel mai sus dintre SL și pragul trailing-ului; "
+        + "după ce pragul trailing-ului trece peste SL, SL-ul nu mai contează."));
       var dub = el("div", "m-auto-dublu");
       dub.appendChild(campPret("Trailing", "trail_pct", b.trail ? b.trail.pct : null, "tr", "%"));
       dub.appendChild(campPret("Pornește la (opțional)", "trail_activare", b.trail ? b.trail.activare : null, "ta"));
