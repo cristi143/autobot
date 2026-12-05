@@ -9,7 +9,7 @@
 
   /* Se schimbă LA FIECARE modificare din public/. `api/bot.php` o citește de pe
      disc, iar pagina compară: diferite = browserul rulează cod vechi din cache. */
-  var VERSIUNE = "2026-12-05-explicatii-setat";
+  var VERSIUNE = "2026-12-05-explicatie-trailing";
 
   var REGULI = {
     A: "50% crypto (1/6 pe monedă), reechilibrare la abatere peste 5%",

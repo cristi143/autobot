@@ -315,7 +315,9 @@
         "setat — Podea. Pe scădere se vinde la cel mai sus dintre SL și pragul trailing-ului; "
         + "după ce pragul trailing-ului trece peste SL, SL-ul nu mai contează."));
       var dub = el("div", "m-auto-dublu");
-      dub.appendChild(campPret("Trailing", "trail_pct", b.trail ? b.trail.pct : null, "tr", "%"));
+      dub.appendChild(campPret("Trailing", "trail_pct", b.trail ? b.trail.pct : null, "tr", "%",
+        "setat — Stop care urcă după preț. Se vinde tot când ZEC coboară cu X% sub cel mai mare preț atins; "
+        + "pragul urcă odată cu vârful și nu coboară niciodată."));
       dub.appendChild(campPret("Pornește la (opțional)", "trail_activare", b.trail ? b.trail.activare : null, "ta"));
       c.appendChild(dub);
       var sug = sugestieTrail(true);
@@ -389,6 +391,8 @@
       var act = citeste((c.querySelector('[data-c="trail_activare"]') || {}).value);
       Array.prototype.forEach.call(c.querySelectorAll(".m-auto-camp"), function (l) {
         var i = l.querySelector("input"), x = citeste(i.value), k = i.getAttribute("data-c"), t = "";
+        var ex = l.querySelector(".m-auto-explicatie");
+        if (ex) ex.hidden = x !== null;                    // explicația (TP, SL, trailing), doar lângă „nesetat”
         if (k === "trail_pct") {
           var bun = x !== null && !isNaN(x) && x >= 0.1 && x <= 50;
           if (x === null) t = "nesetat — fără trailing";
