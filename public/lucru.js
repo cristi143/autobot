@@ -310,9 +310,9 @@
       c.appendChild(el("p", "m-auto-explicatie", "TP, SL și trailing-ul stau active deodată: primul prag atins vinde tot "
         + "și le șterge pe toate. Gol = nu face nimic."));
       c.appendChild(campPret("Take profit", "tp", b.tp, "tp", null,
-        "Plafonul. Când ZEC urcă până aici, se vinde tot, chiar dacă trailing-ul ar fi lăsat câștigul să crească."));
+        "setat — Plafon. Când ZEC urcă până aici, se vinde tot, chiar dacă trailing-ul ar fi lăsat câștigul să crească."));
       c.appendChild(campPret("Stop loss", "sl", b.sl, "sl", null,
-        "Podeaua. Pe scădere se vinde la cel mai sus dintre SL și pragul trailing-ului; "
+        "setat — Podea. Pe scădere se vinde la cel mai sus dintre SL și pragul trailing-ului; "
         + "după ce pragul trailing-ului trece peste SL, SL-ul nu mai contează."));
       var dub = el("div", "m-auto-dublu");
       dub.appendChild(campPret("Trailing", "trail_pct", b.trail ? b.trail.pct : null, "tr", "%"));
