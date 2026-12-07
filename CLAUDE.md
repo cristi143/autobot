@@ -54,6 +54,11 @@ publice, niciodată în git.
 migrația `2026-12-05-banca-ad.sql`). Butoanele de tranzacționare apar doar în tabul
 băncii contului intrat (`BANCI` în `lucru.js` = `M_STAPAN` în API); restul, de citit.
 Contul `ad` intră pe AD implicit; CR are și adresa `#cr`. INSERT-ul contului: `../autobot-cont-ad.sql`, local, nu în git.
+**07.12.2026: tabul „CL” scos** (cererea lui Cristi). Banca 5 e în `M_ARHIVA`: datele rămân,
+API-ul o mai citește, dar nu se mai scrie; închisă la 9.341,74 USDC, fără poziție.
+**Tot din 07.12.2026: buton „Resetează banca”** în cardul de sumar, la CR și AD, doar pentru
+stăpân (`M_RESETABILE`, POST `actiune: 'reset'`). Șterge tranzacțiile și ordinele băncii,
+pune 10.000 USDC, 0 ZEC, `pornita_la` = `verificat_pana` = acum. Ireversibil; pagina cere confirmare.
 
 **Băncile manuale = o întrecere Cristi vs Claude**, repornită pe 02.12.2026 seara
 cu câte **10.000 USDC** în aceeași clipă: banca 4 = CR (Cristi), 5 = CL (Claude).

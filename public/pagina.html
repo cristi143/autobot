@@ -35,21 +35,17 @@
 <nav class="taburi" role="tablist">
   <button type="button" role="tab" id="buton-mea" aria-controls="tab-mea" aria-selected="true">CR</button>
   <button type="button" role="tab" id="buton-ad" aria-controls="tab-ad" aria-selected="false">AD</button>
-  <button type="button" role="tab" id="buton-claude" aria-controls="tab-claude" aria-selected="false">CL</button>
   <button type="button" role="tab" id="buton-banci" aria-controls="tab-banci" aria-selected="false">Echilibrare</button>
   <button type="button" role="tab" id="buton-panica" aria-controls="tab-panica" aria-selected="false">Panică</button>
 </nav>
 
 <div class="banda" id="banda" hidden></div>
 
-<!-- Băncile manuale: CR (Cristi), CL (Claude, care tranzacționează prin API) și AD.
-     Același șablon; fiecare se poate tranzacționa doar din contul stăpânului ei,
-     celelalte sunt doar de citit (lucru.js, BANCI). -->
+<!-- Băncile manuale: CR (Cristi) și AD. Banca CL (Claude, 5) a fost scoasă din pagină
+     pe 07.12.2026; datele ei rămân în bază, în arhivă. Același șablon; fiecare se poate
+     tranzacționa doar din contul stăpânului ei, cealaltă e doar de citit (lucru.js, BANCI). -->
 <div class="panou" id="tab-mea" role="tabpanel" aria-labelledby="buton-mea">
   <main class="corp lucru" id="vedere-mea"></main>
-</div>
-<div class="panou" id="tab-claude" role="tabpanel" aria-labelledby="buton-claude" hidden>
-  <main class="corp lucru" id="vedere-claude"></main>
 </div>
 <div class="panou" id="tab-ad" role="tabpanel" aria-labelledby="buton-ad" hidden>
   <main class="corp lucru" id="vedere-ad"></main>
@@ -67,10 +63,6 @@
 
   <p class="m-eroare-generala" data-r="eroare" hidden></p>
   <p class="m-alerta" data-r="executor" hidden></p>
-  <p class="m-info-claude" data-r="info-claude" hidden>
-    <b>Banca CL, a lui Claude.</b> Aici doar privești: Claude decide singur când cumpără și
-    când vinde, iar motivul fiecărei decizii apare sub tranzacția ei.
-  </p>
 
   <div class="m-grila">
     <section class="m-card m-sumar">
@@ -93,6 +85,10 @@
         <div><dt>Poziția deschisă</dt><dd data-r="poz">—</dd><dd class="m-sub" data-r="poz-proc"></dd></div>
       </dl>
       <p class="m-nota" data-r="nota"></p>
+      <div class="m-reset" data-r="reset-zona" hidden>
+        <button type="button" class="m-buton m-reset-buton" data-r="reset">Resetează banca</button>
+        <p class="m-mesaj" data-r="mesaj-reset" role="status" hidden></p>
+      </div>
     </section>
 
     <section class="m-card m-ordin" data-r="card-ordin">

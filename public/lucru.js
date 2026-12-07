@@ -1,10 +1,11 @@
 /**
- * Băncile manuale — CR (Cristi, banca 4), CL (Claude, banca 5) și AD (banca 6), câte
- * 10.000 USDC — plus comutarea taburilor.
+ * Băncile manuale — CR (Cristi, banca 4) și AD (banca 6), câte 10.000 USDC — plus
+ * comutarea taburilor. Banca CL (Claude, 5) a fost scoasă din pagină pe 07.12.2026.
+ * Fiecare stăpân își poate reseta banca: 10.000 USDC, tranzacțiile șterse (POST `reset`).
  *
  * Toate se desenează din același șablon (#m-sablon); diferă banca și dacă se poate
  * scrie: doar contul stăpânului (BANCI) vede butoanele, celelalte sunt de citit.
- * Claude tranzacționează prin API, iar serverul refuză oricum scrierile din contul altcuiva.
+ * Serverul refuză oricum scrierile din contul altcuiva.
  *
  * Ordinele „la piață" le execută `api/manual.php` pe loc, la prețul luat de server
  * de la Binance. TP, SL și cumpărarea la preț doar se înregistrează; le execută
@@ -54,7 +55,6 @@
 
   // Stăpânii, ca în api/manual.php (M_STAPAN); contul intrat îl pune index.php în bara de sus.
   var BANCI = { 4: { nume: "CR", stapan: "cristi", om: "Cristi" },
-                5: { nume: "CL", stapan: "claude", om: "Claude" },
                 6: { nume: "AD", stapan: "ad", om: "AD" } };
   var UTILIZATOR = ((document.querySelector(".cont-nume") || {}).textContent || "").trim().toLowerCase();
 
@@ -86,8 +86,8 @@
     var cump = { procent: 100, valori: {} };     // formularul de cumpărare la preț (păstrat între redesenări)
     var desenat = null;                          // starea după care s-au construit panourile automate
 
-    r("info-claude").hidden = editabila || banca !== 5;
     r("card-ordin").hidden = !editabila;
+    r("reset-zona").hidden = !editabila;
     if (!editabila) radacina.querySelector(".m-grila").classList.add("o-coloana");
     r("automate-sub").textContent = editabila ? "se execută pe server, și cu pagina închisă" : "puse de " + info.om;
 
@@ -119,10 +119,28 @@
       });
     }
 
+    /* ---- resetarea ---- */
+    function reseteaza() {
+      if (trimite) return;
+      var b = v.stare && v.stare.banca;
+      var cate = v.stare ? v.stare.numar : 0;
+      var ok = window.confirm("Resetezi banca " + info.nume + "?\n\n"
+        + "Banca pornește de la zero: 10.000 USDC, 0 ZEC. Se ȘTERG definitiv toate cele "
+        + cate + " tranzacții, TP/SL/trailing-ul și ordinele. Nu se poate anula."
+        + (b && b.zec > 0 ? "\n\nAi acum " + zecText(b.zec) + " ZEC: dispar și ei, nu se vând." : ""));
+      if (!ok) return;
+      mesaj("mesaj-reset", "");
+      tpslMurdar = false; cump = { procent: 100, valori: {} }; procent = null; r("suma").value = "";
+      desenat = null;
+      trimiteLa({ actiune: "reset" }, "mesaj-reset").catch(function () {});
+    }
+    r("reset").addEventListener("click", reseteaza);
+
     /* ---- desen ---- */
     v.deseneaza = function () {
       if (!v.stare) return;
       pretZec(); sumar(); executor();
+      r("reset").disabled = trimite;
       if (editabila) ordinPiata();
       // panourile automate se reconstruiesc doar când vine o stare nouă de la server;
       // la fiecare preț nou se actualizează doar indiciile
@@ -779,10 +797,10 @@
   /* ---------------------------------------------------------- taburi */
 
   // Adresa: nimic = banca contului intrat (CR pentru cristi și claude, AD pentru ad),
-  // #cr, #claude, #ad, #bancile, #panica. Nu #banci: există un element cu id="banci", iar
+  // #cr, #ad, #bancile, #panica (#claude, vechiul tab CL, duce acum la cel implicit). Nu #banci: există un element cu id="banci", iar
   // browserul ar sări direct la el, cu bara de sus ieșită din ecran.
-  var TABURI = { mea: "tab-mea", claude: "tab-claude", ad: "tab-ad", bancile: "tab-banci", panica: "tab-panica" };
-  var BUTOANE = { mea: "buton-mea", claude: "buton-claude", ad: "buton-ad", bancile: "buton-banci", panica: "buton-panica" };
+  var TABURI = { mea: "tab-mea", ad: "tab-ad", bancile: "tab-banci", panica: "tab-panica" };
+  var BUTOANE = { mea: "buton-mea", ad: "buton-ad", bancile: "buton-banci", panica: "buton-panica" };
   var IMPLICIT = UTILIZATOR === "ad" ? "ad" : "mea";
   var tabActiv = IMPLICIT;
 
@@ -800,7 +818,6 @@
   }
 
   vederi.mea = Vedere($("vedere-mea"), 4);
-  vederi.claude = Vedere($("vedere-claude"), 5);
   vederi.ad = Vedere($("vedere-ad"), 6);
 
   Object.keys(BUTOANE).forEach(function (t) { $(BUTOANE[t]).addEventListener("click", function () { alegeTab(t, true); }); });

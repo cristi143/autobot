@@ -1,8 +1,9 @@
 <?php
 /**
- * API-ul băncilor manuale: 4 = CR (Cristi), 5 = CL (Claude), câte 10.000 USDC din 02.12.2026;
+ * API-ul băncilor manuale: 4 = CR (Cristi), 10.000 USDC din 02.12.2026;
  * 6 = AD (contul `ad`), 10.000 USDC din 05.12.2026.
- * Arhivă, doar de citit: 1 = proba din 01.12, 2 și 3 = întrecerea de 1000 USDC.
+ * Arhivă, doar de citit: 1 = proba din 01.12, 2 și 3 = întrecerea de 1000 USDC,
+ * 5 = CL (Claude), închisă pe 07.12.2026 la 9.341,74 USDC, fără poziție.
  *
  *   GET  ?banca=N                       -> soldurile, poziția, TP/SL, ordinul activ, istoricul,
  *                                          plus scorul ambelor bănci (`intrecere`)
@@ -12,6 +13,9 @@
  *        (o cheie lipsă = șters, ca la TP/SL; trail_auto = executorul ține distanța la cea sugerată)
  *   POST {banca, actiune:'cumpara_la', pret, mod, valoare, tp?, sl?, trail_pct?, trail_activare?, nota?}
  *   POST {banca, actiune:'anuleaza'}   -> retrage cumpărarea la preț
+ *   POST {banca, actiune:'reset'}      -> banca o ia de la zero: M_RESET_CAPITAL USDC, 0 ZEC,
+ *                                          tranzacțiile și ordinele ei ȘTERSE, data pornirii = acum
+ *                                          (doar CR și AD, M_RESETABILE; ireversibil)
  *
  * Ordinele „la piață” le execută API-ul pe loc, la prețul luat de server de la
  * Binance (ask la cumpărare, bid la vânzare). TP, SL, trailing-ul și cumpărarea la preț doar se
@@ -38,7 +42,9 @@ const M_SIMBOL    = 'ZECUSDC';
 const M_ISTORIC   = 300;
 const M_INTRECERE = [4, 5];
 const M_STAPAN    = [1 => 'claude', 2 => 'cristi', 3 => 'claude', 4 => 'cristi', 5 => 'claude', 6 => 'ad'];
-const M_ARHIVA    = [1, 2, 3];
+const M_ARHIVA    = [1, 2, 3, 5];
+const M_RESETABILE = [4, 6];
+const M_RESET_CAPITAL = 10000;
 
 function m_dec(float $x, int $z = 10): string { return sprintf("%.{$z}F", $x); }
 function m_decN(?float $x, int $z = 8): ?string { return $x === null ? null : m_dec($x, $z); }
@@ -183,9 +189,10 @@ try {
     if (!m_poateScrie($banca)) eroare('Banca asta nu e a ta: o vezi, dar nu o poți schimba.', 403);
 
     $actiune = (string)($in['actiune'] ?? 'piata');
-    if (!in_array($actiune, ['piata', 'tpsl', 'cumpara_la', 'anuleaza'], true)) eroare('Acțiune necunoscută.');
+    if (!in_array($actiune, ['piata', 'tpsl', 'cumpara_la', 'anuleaza', 'reset'], true)) eroare('Acțiune necunoscută.');
+    if ($actiune === 'reset' && !in_array($banca, M_RESETABILE, true)) eroare('Banca asta nu se poate reseta.', 403);
 
-    $carte = $actiune === 'anuleaza' ? null : m_carte();   // înaintea blocării: nu ținem baza pe rețea
+    $carte = in_array($actiune, ['anuleaza', 'reset'], true) ? null : m_carte();   // înaintea blocării: nu ținem baza pe rețea
     $f = m_comision() / 100;
     $acum = acum_ms();
     $mesaj = null;
@@ -290,6 +297,18 @@ try {
                              WHERE banca_id = ? AND stare = 'activ'");
         $st->execute([$acum, $banca]);
         $mesaj = $st->rowCount() ? 'Ordinul de cumpărare a fost anulat.' : 'Nu era niciun ordin activ.';
+    }
+
+    if ($actiune === 'reset') {
+        // Rândul băncii e deja blocat mai sus, deci executorul din cron nu poate lucra pe
+        // jumătate peste ștergere. `verificat_pana` = acum: minutele de dinainte nu se mai judecă.
+        $pdo->prepare("DELETE FROM m_ordine WHERE banca_id = ?")->execute([$banca]);
+        $pdo->prepare("DELETE FROM m_tranzactii WHERE banca_id = ?")->execute([$banca]);
+        $pdo->prepare("UPDATE m_banci SET usdc = ?, zec = 0, capital_initial = ?, pornita_la = ?, actualizat_la = ?,
+                       verificat_pana = ?, tp = NULL, sl = NULL, trail_pct = NULL, trail_activare = NULL,
+                       trail_varf = NULL, trail_auto = 0, tpsl_de_la = NULL WHERE id = ?")
+            ->execute([m_dec(M_RESET_CAPITAL), m_dec(M_RESET_CAPITAL), $acum, $acum, $acum, $banca]);
+        $mesaj = 'Banca a pornit de la zero: ' . m_nr(M_RESET_CAPITAL) . ' USDC, nicio tranzacție.';
     }
 
     $pdo->commit();

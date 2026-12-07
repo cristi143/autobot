@@ -177,11 +177,6 @@
   margin: 0 0 1rem; padding: 0.7rem 1rem; border-radius: 10px; font-size: 0.86rem;
   background: var(--atentie-fundal); color: var(--atentie);
 }
-.m-info-claude {
-  margin: 0 0 1rem; padding: 0.75rem 1rem; border-radius: 10px; font-size: 0.86rem;
-  background: var(--umplere); color: var(--muted);
-}
-.m-info-claude b { color: var(--text); }
 .m-grila.o-coloana { grid-template-columns: minmax(0, 1fr); }
 
 /* ---------------------------------------------------------------- ordinele automate */
@@ -244,6 +239,11 @@
 .m-buton.principal:hover:not(:disabled) { opacity: 0.88; }
 .m-buton.lat { width: 100%; padding: 0.7rem; }
 .m-buton:disabled { opacity: 0.4; cursor: default; }
+/* Resetarea băncii: discretă, în josul cardului de sumar; roșie doar la hover. */
+.m-reset { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }
+.m-reset-buton { font-size: 0.8rem; padding: 0.45rem 0.9rem; color: var(--muted); }
+.m-reset-buton:hover:not(:disabled) { color: var(--jos); border-color: var(--jos); }
+.m-reset .m-mesaj { margin-top: 0.6rem; }
 
 .m-ordin-activ {
   border-radius: 10px; background: var(--umplere); padding: 0.75rem 0.85rem;
