@@ -56,12 +56,13 @@ un fetch reușit.
 **Ocolirea, deja făcută:** un Cron Job la 5 minute care rulează ce refuză butonul.
 Deploy-ul rămâne manual; cronul aduce doar codul.
 
-### Cele trei cronuri
+### Cele patru cronuri
 
 | Cron | Ce face | Cât de des | Setarea în cPanel |
 |---|---|---|---|
 | `bot.php` | motorul botului | o dată pe oră, la minutul 2 | Minute `2`, restul `*` |
 | `manual.php` | executorul băncilor manuale (TP, SL, cumpărare la preț) | la fiecare minut | toate `*` |
+| `ijkl.php` | executorul băncilor I, J, K, L (din 26.12.2026, `docs/plan-banci-ijkl.md`) | la fiecare minut | toate `*` |
 | `git fetch` | aduce codul de pe GitHub | la 5 minute | |
 
 ```
@@ -78,6 +79,15 @@ piața de peste 4 minute cât timp are ceva de păzit.
 
 Minutul 2, nu 0: lumânarea orei se închide la Binance la :00, iar motorul cere
 doar lumânări închise. La :00 fix ar putea prinde încă ora veche.
+
+```
+/opt/cpanel/ea-php83/root/usr/bin/php /home/marcelpa/autobot-motor/ijkl.php >/dev/null 2>&1
+```
+
+Băncile I–L pornesc singure, cu câte 10.000 USDC, la **prima rulare** a lui `ijkl.php`
+după migrația `2026-12-26-banci-ijkl.sql` (fără ea, scriptul se oprește cu eroare
+și nu atinge nimic). Ordinea: migrația, deploy-ul, apoi cronul. Și el recuperează
+după fapt până la 1000 de minute; pagina avertizează dacă n-a rulat de peste 4 minute.
 
 **Cronul vechi al uneltei manuale** (`…/autobot-motor/unealta.php`, la un minut)
 **se șterge** — fișierul nu mai există după deploy-ul din 12.11.2026.
@@ -156,6 +166,7 @@ autobot/
 │   ├── migratii/2026-11-15-banci-zec.sql coloana `banca` în b_exceptii (pentru D, E, F)
 │   ├── migratii/2026-12-01-banca-manuala.sql m_banci + m_tranzactii
 │   ├── migratii/2026-12-02-doua-banci-tp-sl.sql băncile 2 (Cristi) și 3 (Claude), TP/SL, m_ordine
+│   ├── migratii/2026-12-26-banci-ijkl.sql tabelele x_* (băncile I, J, K, L)
 │   ├── migratii/2026-09-19-unealta.sql   tabelele u_* (unealta retrasă, rămân în bază)
 │   ├── config.exemplu.php
 │   └── README.md            cum se pregătește baza
@@ -165,12 +176,15 @@ autobot/
 │   ├── bot-reguli.php       regulile: funcții pure (b_* pentru A, B, C · z_* pentru D, E, F)
 │   ├── manual.php           executorul băncilor manuale, din cron la fiecare minut
 │   ├── manual-calcul.php    calculele băncilor manuale (și pentru API)
+│   ├── ijkl.php             executorul băncilor I, J, K, L, din cron la fiecare minut
+│   ├── ijkl-reguli.php      regulile lor: funcții pure x_* (și pentru API)
 │   └── probe/               bot-matematica.php · bot-echivalenta.php · zec-matematica.php · zec-echivalenta.php
+│                            ijkl-matematica.php · ijkl-echivalenta.php · ijkl-reluare.php
 └── public/              → document root
     ├── index.php            poarta: pagina.html doar după login
-    ├── pagina.html · bot.js · bot.css · lucru.js · lucru.css (taburile + băncile manuale)
+    ├── pagina.html · bot.js · bot.css · lucru.js · lucru.css (taburile + băncile manuale) · ijkl.js (tabul „ZEC 08–10”)
     ├── login.php · parola.php · cont.css   intrarea în cont, schimbarea parolei
-    ├── api/             _comun.php · _cont.php (conturile) · bot.php (doar citire) · manual.php (băncile manuale) · cont.php (ieșirea)
+    ├── api/             _comun.php · _cont.php (conturile) · bot.php (doar citire) · manual.php (băncile manuale) · ijkl.php (I–L, doar citire) · cont.php (ieșirea)
     └── favicon.svg, robots.txt, .htaccess
 ```
 

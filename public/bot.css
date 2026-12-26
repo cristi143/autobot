@@ -158,3 +158,32 @@ h2 { font-size: 1.05rem; margin: 0 0 0.4rem; }
 @media (max-width: 760px) {
   .h-sus { grid-template-columns: 1fr; }
 }
+
+/* ---------------------------------------------------------------- băncile I, J, K, L (tabul „ZEC 08–10”) */
+
+.x-iteratie {
+  display: inline-block; margin: 0 0 0.6rem; padding: 0.2rem 0.6rem; font-size: 0.8rem; font-weight: 600;
+  color: var(--atentie); background: var(--atentie-fundal); border-radius: 6px;
+}
+.x-reguli { margin-bottom: 0.9rem; }
+.x-banci { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.9rem; }
+.x-grile { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.9rem; }
+.x-grila-bloc { background: var(--cutie); border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem 0.8rem; }
+.x-grila-titlu { font-weight: 700; margin-bottom: 0.3rem; }
+.x-grila { border-collapse: collapse; font-size: 0.72rem; margin-bottom: 0.3rem; }
+.x-grila th { color: var(--muted); font-weight: 500; padding: 0.1rem 0.35rem; text-align: center; }
+.x-grila tr th:first-child { text-align: right; font-variant-numeric: tabular-nums; }
+.x-grila td { padding: 0.15rem 0.35rem; text-align: center; }
+.x-patrat { display: inline-block; width: 1.05rem; height: 1.05rem; border-radius: 3px; vertical-align: middle; cursor: default; }
+.x-leg { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 2px; vertical-align: -0.1rem; }
+.x-liber { background: var(--umplere); }
+.x-armat { background: var(--atentie); }
+.x-poz { background: var(--muted); }
+.x-poz.x-sus { background: var(--sus); }
+.x-poz.x-jos { background: var(--jos); }
+@media (max-width: 900px) {
+  .x-banci, .x-grile { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 520px) {
+  .x-banci, .x-grile { grid-template-columns: 1fr; }
+}

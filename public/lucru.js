@@ -797,10 +797,10 @@
   /* ---------------------------------------------------------- taburi */
 
   // Adresa: nimic = banca contului intrat (CR pentru cristi și claude, AD pentru ad),
-  // #cr, #ad, #bancile, #panica (#claude, vechiul tab CL, duce acum la cel implicit). Nu #banci: există un element cu id="banci", iar
+  // #cr, #ad, #bancile, #panica, #zec0810 (băncile I–L, ijkl.js) (#claude, vechiul tab CL, duce acum la cel implicit). Nu #banci: există un element cu id="banci", iar
   // browserul ar sări direct la el, cu bara de sus ieșită din ecran.
-  var TABURI = { mea: "tab-mea", ad: "tab-ad", bancile: "tab-banci", panica: "tab-panica" };
-  var BUTOANE = { mea: "buton-mea", ad: "buton-ad", bancile: "buton-banci", panica: "buton-panica" };
+  var TABURI = { mea: "tab-mea", ad: "tab-ad", bancile: "tab-banci", panica: "tab-panica", zec0810: "tab-ijkl" };
+  var BUTOANE = { mea: "buton-mea", ad: "buton-ad", bancile: "buton-banci", panica: "buton-panica", zec0810: "buton-ijkl" };
   var IMPLICIT = UTILIZATOR === "ad" ? "ad" : "mea";
   var tabActiv = IMPLICIT;
 
@@ -815,6 +815,7 @@
     document.body.classList.toggle("pe-lucru", nume !== "bancile" && nume !== "panica");
     if (scrieAdresa) history.replaceState(null, "", nume === IMPLICIT ? location.pathname : "#" + (nume === "mea" ? "cr" : nume));
     if (vederi[nume]) vederi[nume].incarca();
+    if (nume === "zec0810" && window.ijklIncarca) window.ijklIncarca();
   }
 
   vederi.mea = Vedere($("vedere-mea"), 4);

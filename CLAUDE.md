@@ -37,6 +37,15 @@ panică**, apoi vinde tot; fără stop. E excepția lui F fără bază: aceeași
 rând în `Z_BANCI`, cu `capital` = **10.000 USDC** (D–G au 1000). Grupul `h` în API, cu
 datele ei separat (`h`), tabul ei „Panică”. Fără migrație. Probele ZEC: 63; echivalența
 acoperă D, E, F, H (G nu: dobânda nu e în probă).
+**Din 26.12.2026: băncile I, J, K, L** (`docs/plan-banci-ijkl.md`) — iterație separată:
+ZEC, armare zilnică 08:00–10:00 New York, 28 de felii pe bancă (ora × fereastra 120–180),
++0,3 ATR după 40% din fereastră = cumpără; I 24 h + „nu merge” la 11 h, J 28 h + „nu merge”,
+K 24 h, L 28 h. Câte 10.000 USDC, dobândă 3,5% pe USDC. Executor propriu **la fiecare minut**
+(`motor/ijkl.php`): intrarea pe tick-urile reale, ieșirea la bid, prețul simulării scris
+alături. Reguli `motor/ijkl-reguli.php`, tabele `x_*` (migrația `2026-12-26-banci-ijkl.sql`),
+API `public/api/ijkl.php`, tabul „ZEC 08–10” (`#zec0810`, `public/ijkl.js`). Probe:
+`ijkl-matematica.php` (68), `ijkl-echivalenta.php` (față de Sim13; referința din
+`cercetare/gen_ijkl.py`), `ijkl-reluare.php` (executorul minut cu minut pe fișiere locale).
 Testate și picate pe ZEC și BTC, de nereluat: banda dinamică, semnalul altei
 monede, filtrul de volum, Fear & Greed. Excepția trece doar pe ZEC.
 Tot de nereluat: execuția cu ordine limită pentru F (16.11.2026) — economie
@@ -50,6 +59,7 @@ publice, niciodată în git.
 **Din 02.12.2026 pagina are trei taburi:** „CR” (Cristi, implicit), „CL”
 (Claude, `#claude`) și „Echilibrare” (`#bancile`, A–G, neschimbate).
 **Din 06.12.2026, al cincilea: „Panică”** (`#panica`, banca H, automată, doar de citit).
+**Din 26.12.2026, al șaselea: „ZEC 08–10”** (`#zec0810`, băncile I–L, doar de citit).
 **Din 05.12.2026, al patrulea: „AD”** (`#ad`, banca 6, 10.000 USDC de la zero, contul `ad`,
 migrația `2026-12-05-banca-ad.sql`). Butoanele de tranzacționare apar doar în tabul
 băncii contului intrat (`BANCI` în `lucru.js` = `M_STAPAN` în API); restul, de citit.
