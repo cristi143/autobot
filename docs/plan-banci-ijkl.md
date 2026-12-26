@@ -1,4 +1,4 @@
-# Plan — băncile I, J, K, L: ZEC, armare zilnică 08:00–10:00 New York
+# Plan — băncile I, J, K, L (și M): ZEC, armare zilnică 08:00–10:00 New York
 
 Scris pe 26.12.2026, la cererea lui Cristi, după testele pas cu pas ale ieșirilor
 (`historical_data/Simulator/rezultate/2026-12-26_iesiri_pas_cu_pas/JURNAL.md`).
@@ -106,6 +106,27 @@ Partea „după armare urcă 0,3 ATR → continuă” e momentum slab la orice o
      aceleiași zile se mișcă împreună), comparat cu +0,76%/tranz al simulării.
 - Regulile nu se schimbă pe parcurs. Altă regulă = altă bancă.
 
+## 5b. Banca M — o singură felie, aleasă de Cristi (adăugată 26.12.2026 seara)
+
+Cererea lui Cristi: „mai fă te rog o bancă, separat, cu setările astea; am ales eu una la noroc,
+să vedem ce se întâmplă”. Setările, din Sim13: ZEC, armare **08:00** New York, fereastra
+**140 min**, aștept 40%, intră la +0,3 ATR, renunță la −0,3 ATR, ATR15, ține **30 h**, fără
+„nu merge”, **fără SL** (întrebat explicit: „Fără SL”). O singură felie, cu toți cei
+**10.000 USDC**. Aceleași tabele, executor, API și tab ca I–L. Pornește singură la prima
+rulare a executorului după deploy (fără migrație, fără cron nou). Armările dinaintea
+pornirii nu se fac.
+
+Istoria (Sim13, ZECUSDT 2019-07 … 2026-12): **+7210%**, 77%/an, cădere 47%, 317 tranzacții,
++1,66% net pe tranzacție (t 3,2; față de aleator t 2,7). Pe ani: +12, +85, +47, +13, −38,
++35, +503, +324%. **Atenție, aleasă după ce s-a văzut 2026**: cu 30 h, din 28 de combinații
+e a 3-a (08:00/160 e prima, +13.662%; mediana +2297%; cea mai slabă 10:00/180, +239%, cădere 81%).
+Până la sfârșitul lui 2024 făcuse doar +188%; restul vine din 2025–2026.
+
+Citirea, la aceleași date ca I–L: M față de **L** (28 h, cele 28 de felii) și față de ZEC ținut,
+ambele din clipa pornirii lui M. Întrebarea e una singură: o felie aleasă de om bate media
+celor 28? Cu ~40–50 de tranzacții pe an, un an nu va despărți norocul de avantaj; se scrie
+asta odată cu rezultatul.
+
 ## 6. Unde stă
 
 | Piesă | Fișier |
@@ -115,7 +136,7 @@ Partea „după armare urcă 0,3 ATR → continuă” e momentum slab la orice o
 | Migrație | `baza-de-date/migratii/2026-12-26-banci-ijkl.sql` (6 tabele `x_*`) |
 | API (doar GET) | `public/api/ijkl.php` |
 | Tab | `public/pagina.html` (`tab-ijkl`) · `public/ijkl.js` · stiluri în `bot.css` |
-| Probe | `motor/probe/ijkl-matematica.php` (68) · `ijkl-echivalenta.php` (față de Sim13, pe ZECUSDC 2026: 5.934 de tranzacții identice) · `ijkl-reluare.php` (executorul minut cu minut, pe fișiere) |
+| Probe | `motor/probe/ijkl-matematica.php` (72) · `ijkl-echivalenta.php` (față de Sim13; cu M, pe ZECUSDC 2025-01 … 2026-12-20: 6.367 de tranzacții identice, M 49) · `ijkl-reluare.php` (executorul minut cu minut, pe fișiere) |
 | Referința echivalenței | `cercetare/gen_ijkl.py` → dosar în afara git |
 
 Proba de reluare (26.12.2026): 4 zile din martie 2026, 5.760 de rulări — aceleași 156

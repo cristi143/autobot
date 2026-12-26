@@ -1,6 +1,6 @@
 <?php
 /**
- * Executorul băncilor I, J, K, L (ZEC 08:00–10:00 New York, iterația din 26.12.2026) — din cron,
+ * Executorul băncilor I, J, K, L și M (ZEC 08:00–10:00 New York, iterația din 26.12.2026) — din cron,
  * LA FIECARE MINUT. Regulile: ijkl-reguli.php; planul: docs/plan-banci-ijkl.md.
  *
  * O RULARE:
@@ -192,19 +192,24 @@ $pdo->beginTransaction();
 try {
     /* ---- prima rulare: băncile pornesc acum, de la zero ---- */
     if ($motor === null) {
-        $pf = X_CAPITAL / 28;
-        foreach (X_BANCI as $b => $_) {
-            $pdo->prepare("INSERT INTO x_banci (banca, capital, pornita_la) VALUES (?, ?, ?)")->execute([$b, dec(X_CAPITAL, 2), $ACUM]);
-            foreach (x_felii() as $k => $fd) {
-                $f = x_felieNoua($pf, $ACUM);
-                $pdo->prepare("INSERT INTO x_felii (banca, felie, armare, fereastra, stare, usdc, zec, date_felie) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-                    ->execute([$b, $k, $fd['armare'], $fd['fereastra'], 'liber', dec($pf), dec(0.0), json_encode($f)]);
-            }
-        }
         $pdo->prepare("INSERT INTO x_motor (id, verificat_pana, ultima_rulare, rezultat, detaliu) VALUES (1, ?, ?, 'pornit', 'băncile pornesc acum')")
             ->execute([$ultimInchis, $ACUM]);
         $motor = ['verificat_pana' => $ultimInchis, 'ora_evolutie' => null, 'pret' => null];
-        spune('băncile I, J, K, L pornite cu câte ' . X_CAPITAL . ' USDC');
+    }
+    /* ---- o bancă din X_BANCI care nu e încă în bază pornește acum, de la zero (așa a venit M) ---- */
+    $pornite = [];
+    foreach ($pdo->query("SELECT banca, pornita_la FROM x_banci") as $r) { $pornite[$r['banca']] = (int)$r['pornita_la']; }
+    foreach (X_BANCI as $b => $_) {
+        if (isset($pornite[$b])) continue;
+        $pf = X_CAPITAL / count(x_felii($b));
+        $pdo->prepare("INSERT INTO x_banci (banca, capital, pornita_la) VALUES (?, ?, ?)")->execute([$b, dec(X_CAPITAL, 2), $ACUM]);
+        foreach (x_felii($b) as $k => $fd) {
+            $f = x_felieNoua($pf, $ACUM);
+            $pdo->prepare("INSERT INTO x_felii (banca, felie, armare, fereastra, stare, usdc, zec, date_felie) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+                ->execute([$b, $k, $fd['armare'], $fd['fereastra'], 'liber', dec($pf), dec(0.0), json_encode($f)]);
+        }
+        $pornite[$b] = $ACUM;
+        spune("banca $b pornită cu " . X_CAPITAL . ' USDC');
     }
     $felii = citesteFelii($pdo);
     $verificat = (int)$motor['verificat_pana'];
@@ -237,9 +242,9 @@ try {
         $arm = x_armariInMinut($m['t'], $prev);
         foreach ($felii as $b => &$fl) {
             foreach ($fl as $k => &$f) {
-                $fd = x_felii()[$k];
-                // armarea
-                if (isset($arm[$fd['armare']]) && x_poateArma($f, $arm[$fd['armare']])) {
+                $fd = x_felii($b)[$k];
+                // armarea (nu înainte de pornirea băncii)
+                if (isset($arm[$fd['armare']]) && $arm[$fd['armare']] >= $pornite[$b] && x_poateArma($f, $arm[$fd['armare']])) {
                     $t0 = $arm[$fd['armare']];
                     if ($atr === null) {
                         $z = zile();

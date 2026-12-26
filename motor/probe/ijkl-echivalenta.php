@@ -53,10 +53,12 @@ printf("%d minute, %d zile, perioada %s → %s\n", count($min['t']), count($zile
 $rel = fn(float $a, float $b) => abs($a - $b) <= 1e-9 * max(1.0, abs($a), abs($b));
 $caderi = 0; $tot = 0;
 foreach (X_BANCI as $banca => $cfg) {
-    $rez = x_simuleazaLumanari($banca, $min, $atr, $ref['de_la'], $ref['pana_la'], $ref['capital_felie']);
+    if (!isset($ref['banci'][$banca])) { echo "  NU  banca $banca lipsește din referință (regenerează cu gen_ijkl.py)\n"; $caderi++; continue; }
+    $nf = count(x_felii($banca));
+    $rez = x_simuleazaLumanari($banca, $min, $atr, $ref['de_la'], $ref['pana_la'], $ref['capital'][$banca] ?? $ref['capital_felie']);
     $nBanca = 0; $rauBanca = 0; $prima = null;
     foreach ($ref['banci'][$banca] as $k => $fr) {
-        $fd = x_felii()[$k];
+        $fd = x_felii($banca)[$k];
         if ($fd['armare'] !== $fr['armare'] || $fd['fereastra'] !== $fr['fereastra']) { echo "ordinea feliilor diferă\n"; exit(1); }
         $sim = array_values(array_filter($fr['tranzactii'], fn($t) => $t['motiv'] !== 'final'));
         $php = $rez[$k]['tranzactii'];
@@ -79,7 +81,7 @@ foreach (X_BANCI as $banca => $cfg) {
         $nBanca += count($sim); $rauBanca += $ok ? 0 : 1;
     }
     $tot += $nBanca; $caderi += $rauBanca;
-    printf("  %-3s banca %s: %4d tranzacții, %2d/28 felii identice%s\n", $rauBanca ? 'NU' : 'ok', $banca, $nBanca, 28 - $rauBanca,
+    printf("  %-3s banca %s: %4d tranzacții, %2d/%d felii identice%s\n", $rauBanca ? 'NU' : 'ok', $banca, $nBanca, $nf - $rauBanca, $nf,
            $prima ? "\n      prima diferență: $prima" : '');
 }
 echo $caderi ? "PICAT: $caderi felii diferite\n" : "TOATE IDENTICE ($tot tranzacții)\n";

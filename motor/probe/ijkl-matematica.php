@@ -19,6 +19,8 @@ function ms(string $s): int { return strtotime($s . ' UTC') * 1000; }
 /* ---- feliile ---- */
 $f = x_felii();
 e('28 de felii', count($f) === 28);
+e('I–L au aceleași 28 de felii', x_felii('L') === $f && x_felii('I') === $f);
+e('M: o singură felie, 08:00 / 140', x_felii('M') === [['armare' => 480, 'fereastra' => 140]]);
 e('prima felie 08:00 / 120', $f[0]['armare'] === 480 && $f[0]['fereastra'] === 120);
 e('ultima felie 10:00 / 180', $f[27]['armare'] === 600 && $f[27]['fereastra'] === 180);
 e('hhmm', x_hhmm(500) === '08:20');
@@ -106,6 +108,9 @@ e('I: nivelul verificării = intrare + 0,5 ATR', apr($fi['poz']['nivel_stag'], 2
 e('J: 28 h, cu verificare', $fj['poz']['scad_timp'] === $tm + 28 * X_ORA_MS && $fj['poz']['scad_stag'] !== null);
 e('K: 24 h, fără verificare', $fk['poz']['scad_timp'] === $tm + 24 * X_ORA_MS && $fk['poz']['scad_stag'] === null);
 e('L: 28 h, fără verificare', $fL['poz']['scad_timp'] === $tm + 28 * X_ORA_MS && $fL['poz']['scad_stag'] === null);
+[$fM] = x_intra($fl0, 'M', $tm, $tm, 203.0);
+e('M: 30 h, fără verificare', $fM['poz']['scad_timp'] === $tm + 30 * X_ORA_MS && $fM['poz']['scad_stag'] === null);
+e('M: nimic la 11 h și la 28 h, timpul la 30 h', x_scadenta($fM, $tm + 11 * X_ORA_MS) === null && x_scadenta($fM, $tm + 30 * X_ORA_MS - 1) === null && x_scadenta($fM, $tm + 30 * X_ORA_MS) === 'timp');
 e('scadență: nimic înainte de 11 h', x_scadenta($fi, $tm + 11 * X_ORA_MS - 1) === null);
 e('scadență: verificarea la 11 h', x_scadenta($fi, $tm + 11 * X_ORA_MS) === 'verifica');
 e('scadență: timpul la 24 h, înaintea verificării', x_scadenta($fi, $tm + 24 * X_ORA_MS) === 'timp');

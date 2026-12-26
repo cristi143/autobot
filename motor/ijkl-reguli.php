@@ -15,6 +15,9 @@
  *     dacă prețul nu e cel puțin la intrare + 0,5 ATR (o singură verificare);
  *   - cât e în poziție, nu se armează (sare zilele); USDC-ul liber primește 3,5%/an.
  *
+ * Banca M (adăugată pe 26.12.2026 seara, aleasă de Cristi): aceleași reguli, dar O SINGURĂ felie
+ * (armare 08:00, fereastra 140) cu toți cei 10.000 USDC; ține 30 h, fără «nu merge», fără SL.
+ *
  * Execuția o alege cine cheamă funcțiile: proba de echivalență dă prețurile simulării
  * (lumânări de 1m + alunecare), executorul live dă prețurile reale (tick-uri, bid).
  */
@@ -39,16 +42,18 @@ const X_CAPITAL = 10000.0;                        // pe bancă
 const X_ALUNECARE_SIM = 0.0005;                   // doar pentru „prețul simulatorului”, scris alături
 const X_FARA_DATE_MS = 5 * 60000;                 // ca în Sim13: armarea cere un minut în 5 min de la oră
 
-/** Băncile: ore de ținut și dacă au verificarea «nu merge». */
+/** Băncile: ore de ținut, dacă au verificarea «nu merge» și, opțional, feliile lor (implicit cele 28). */
 const X_BANCI = [
     'I' => ['ore' => 24, 'nu_merge' => true],
     'J' => ['ore' => 28, 'nu_merge' => true],
     'K' => ['ore' => 24, 'nu_merge' => false],
     'L' => ['ore' => 28, 'nu_merge' => false],
+    'M' => ['ore' => 30, 'nu_merge' => false, 'felii' => [['armare' => 480, 'fereastra' => 140]]],
 ];
 
-/** Cele 28 de felii, în ordinea grilei Sim13 (armarea, apoi fereastra). */
-function x_felii(): array {
+/** Feliile unei bănci; implicit cele 28, în ordinea grilei Sim13 (armarea, apoi fereastra). */
+function x_felii(string $banca = 'I'): array {
+    if (isset(X_BANCI[$banca]['felii'])) return X_BANCI[$banca]['felii'];
     $o = [];
     foreach (X_ARMARI as $a) {
         foreach (X_FERESTRE as $w) { $o[] = ['armare' => $a, 'fereastra' => $w]; }
@@ -288,7 +293,7 @@ function x_armariInMinut(int $tMinut, int $prev): array {
  * @return array [felie index => ['felie' => starea finală, 'tranzactii' => [...]]]
  */
 function x_simuleazaLumanari(string $banca, array $min, array $atr, int $deLa, int $panaLa, float $capitalFelie): array {
-    $felii = x_felii();
+    $felii = x_felii($banca);
     $T = $min['t']; $n = count($T);
     $i = 0; while ($i < $n && $T[$i] < $deLa) { $i++; }
     if ($i >= $n) return [];

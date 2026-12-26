@@ -316,7 +316,7 @@
 </footer>
 </div>
 
-<!-- Tabul 6: băncile I, J, K, L (docs/plan-banci-ijkl.md), iterația din 26.12.2026. Executor
+<!-- Tabul 6: băncile I, J, K, L și M (docs/plan-banci-ijkl.md), iterația din 26.12.2026. Executor
      separat (motor/ijkl.php, cron la minut), tabele x_*, API api/ijkl.php, desenat de ijkl.js.
      Nu se amestecă cu băncile anterioare. Doar de citit. -->
 <div class="panou" id="tab-ijkl" role="tabpanel" aria-labelledby="buton-ijkl" hidden>
@@ -331,16 +331,19 @@
       <b>28 de felii</b> egale, câte una pe combinație de oră a armării (08:00, 08:20 … 10:00, ora New
       York-ului) și fereastră (120, 140, 160, 180 de minute). La armare, felia ia prețul de referință;
       după 40% din fereastră, dacă ZEC urcă <b>0,3 ATR</b> peste referință, cumpără cu tot USDC-ul ei,
-      iar dacă scade 0,3 ATR sub, renunță pentru ziua aceea. Băncile diferă doar prin ieșire:
+      iar dacă scade 0,3 ATR sub, renunță pentru ziua aceea. Băncile I–L diferă doar prin ieșire.
+      A cincea, <b>M</b>, e <b>o singură felie</b> aleasă de Cristi (armare 08:00, fereastra 140 de minute),
+      cu toți cei 10.000 USDC, pornită separat, mai târziu:
     </p>
     <div class="tabel-invelis x-reguli">
       <table class="tabel">
-        <thead><tr><th>Banca</th><th>Ține cel mult</th><th>„Nu merge”: la 11 h iese dacă ZEC e sub intrare + 0,5 ATR</th></tr></thead>
+        <thead><tr><th>Banca</th><th>Felii</th><th>Ține cel mult</th><th>„Nu merge”: la 11 h iese dacă ZEC e sub intrare + 0,5 ATR</th></tr></thead>
         <tbody>
-          <tr><td><b>I</b></td><td>24 h</td><td>da</td></tr>
-          <tr><td><b>J</b></td><td>28 h</td><td>da</td></tr>
-          <tr><td><b>K</b></td><td>24 h</td><td>nu</td></tr>
-          <tr><td><b>L</b></td><td>28 h</td><td>nu</td></tr>
+          <tr><td><b>I</b></td><td>28</td><td>24 h</td><td>da</td></tr>
+          <tr><td><b>J</b></td><td>28</td><td>28 h</td><td>da</td></tr>
+          <tr><td><b>K</b></td><td>28</td><td>24 h</td><td>nu</td></tr>
+          <tr><td><b>L</b></td><td>28</td><td>28 h</td><td>nu</td></tr>
+          <tr><td><b>M</b></td><td>1 (08:00 / 140′)</td><td>30 h</td><td>nu (nici SL)</td></tr>
         </tbody>
       </table>
     </div>
@@ -351,7 +354,7 @@
   <section>
     <h2>Feliile, acum</h2>
     <p class="intro">
-      Câte un pătrat pe felie: rândurile sunt orele armării, coloanele ferestrele.
+      Câte un pătrat pe felie: rândurile sunt orele armării, coloanele ferestrele (M are unul singur).
       <span class="x-leg x-liber"></span> liberă ·
       <span class="x-leg x-armat"></span> armată, așteaptă pragul ·
       <span class="x-leg x-poz"></span> în ZEC. Treci cu mouse-ul peste un pătrat pentru detalii.
@@ -377,7 +380,7 @@
     <h2>Ce spune istoria și cum se citește rezultatul</h2>
     <p class="intro">
       Simularea (Sim13, ZECUSDT 1m, iulie 2019 – decembrie 2026, comision 0,075%, alunecare 0,05%,
-      dobândă 3,5%), fiecare bancă împărțită în 28 de felii, ca aici. ZEC ținut în aceeași perioadă:
+      dobândă 3,5%), fiecare bancă împărțită în felii, ca aici. ZEC ținut în aceeași perioadă:
       +540%, cu o cădere de 95%.
     </p>
     <div class="tabel-invelis x-reguli">
@@ -390,6 +393,7 @@
           <tr><td><b>J</b></td><td class="nr">+2620%</td><td class="nr">56%</td><td class="nr">33%</td><td class="nr">+13%</td><td class="nr">+47%</td><td class="nr">+13%</td><td class="nr">+78%</td><td class="nr">−11%</td><td class="nr">+63%</td><td class="nr">+99%</td><td class="nr">+179%</td></tr>
           <tr><td><b>K</b></td><td class="nr">+1661%</td><td class="nr">47%</td><td class="nr">43%</td><td class="nr">+14%</td><td class="nr">+82%</td><td class="nr">+30%</td><td class="nr">+27%</td><td class="nr">−24%</td><td class="nr">+45%</td><td class="nr">+104%</td><td class="nr">+128%</td></tr>
           <tr><td><b>L</b></td><td class="nr">+2023%</td><td class="nr">51%</td><td class="nr">42%</td><td class="nr">+17%</td><td class="nr">+67%</td><td class="nr">−3%</td><td class="nr">+20%</td><td class="nr">−25%</td><td class="nr">+54%</td><td class="nr">+197%</td><td class="nr">+169%</td></tr>
+          <tr><td><b>M</b></td><td class="nr">+7210%</td><td class="nr">77%</td><td class="nr">47%</td><td class="nr">+12%</td><td class="nr">+85%</td><td class="nr">+47%</td><td class="nr">+13%</td><td class="nr">−38%</td><td class="nr">+35%</td><td class="nr">+503%</td><td class="nr">+324%</td></tr>
         </tbody>
       </table>
     </div>
@@ -397,6 +401,12 @@
       „Nu merge” a scăzut căderea pe ambele jumătăți ale istoriei (46% → 35–44% la o singură felie), nu
       și randamentul total. Cele 28 h în loc de 24 h au câștigat mai ales în anii de creștere: e mai
       mult timp în ZEC, nu o intrare mai bună. Fiecare felie face ~50 de tranzacții pe an.</p>
+    <p class="intro">
+      <b>M se citește altfel.</b> E o singură combinație, aleasă după ce s-a văzut 2026, deci istoria ei e
+      optimistă: cu 30 h, din cele 28 de combinații e a 3-a (mediana lor +2297%, cea mai slabă +239% cu
+      81% cădere), iar până la sfârșitul lui 2024 făcuse doar +188%: restul vine din 2025–2026. Pe o singură felie, întâmplarea cântărește
+      mult mai greu: ~40–50 de tranzacții pe an, toate în zile diferite. Se compară cu L (28 h, toate
+      cele 28 de felii) și cu ZEC ținut, din ziua pornirii lui M.</p>
     <p class="intro">
       Citirea e fixată dinainte (docs/plan-banci-ijkl.md): la <b>3 luni</b>, doar mecanica — execuția
       față de simulare, ieșirile întârziate. La <b>12 luni</b>: I față de K (ajută „nu merge” pe date

@@ -1,10 +1,10 @@
 <?php
 /**
- * API-ul băncilor I, J, K, L (ZEC 08:00–10:00 New York, iterația din 26.12.2026) — DOAR CITIRE.
+ * API-ul băncilor I, J, K, L și M (ZEC 08:00–10:00 New York, iterația din 26.12.2026) — DOAR CITIRE.
  * Le scrie executorul motor/ijkl.php, din cron, la fiecare minut. Planul: docs/plan-banci-ijkl.md.
  *
- *   GET -> băncile (valoare, randament, cea mai mare scădere, câte felii în poziție), cele 28 de
- *          felii ale fiecăreia, armările de azi, tranzacțiile, costul execuției față de simulare,
+ *   GET -> băncile (valoare, randament, cea mai mare scădere, câte felii în poziție), feliile
+ *          fiecăreia (28 la I–L, una la M), armările de azi, tranzacțiile, costul execuției față de simulare,
  *          starea executorului
  *
  * Tabele x_*, separate de băncile anterioare. Valoarea e socotită cu ultimul preț văzut de
@@ -39,7 +39,7 @@ $felii = []; $stari = [];
 foreach ($pdo->query("SELECT banca, felie, date_felie FROM x_felii ORDER BY banca, felie") as $r) {
     $f = json_decode($r['date_felie'], true);
     $k = (int)$r['felie'];
-    $fd = x_felii()[$k];
+    $fd = x_felii($r['banca'])[$k];
     $stari[$r['banca']][$k] = $f;
     $x = ['felie' => $k, 'armare' => x_hhmm($fd['armare']), 'fereastra' => $fd['fereastra'], 'stare' => $f['stare'],
           'valoare' => $pret === null ? null : x_valoare($f, $acum, $pret)];
@@ -90,10 +90,11 @@ foreach ($pdo->query("SELECT * FROM x_banci ORDER BY banca") as $b) {
     $id = $b['banca'];
     $st = $pdo->prepare("SELECT valoare, pret FROM x_evolutie WHERE banca = ? ORDER BY ora");
     $st->execute([$id]);
-    $varf = 0.0; $dd = 0.0;
+    $varf = 0.0; $dd = 0.0; $pretPornireB = null;
     foreach ($st as $v) {
         $x = (float)$v['valoare'];
         if ($pretPornire === null) $pretPornire = (float)$v['pret'];
+        if ($pretPornireB === null) $pretPornireB = (float)$v['pret'];
         $varf = max($varf, $x); if ($varf > 0) $dd = max($dd, 1 - $x / $varf);
     }
     $val = null; $inPoz = 0; $armate = 0;
@@ -104,6 +105,7 @@ foreach ($pdo->query("SELECT * FROM x_banci ORDER BY banca") as $b) {
     }
     $s = $stat[$id] ?? ['vanzari' => 0, 'suma' => 0.0, 'pozitive' => 0, 'dobanda' => 0.0, 'nu_merge' => 0];
     $banci[] = ['banca' => $id, 'ore' => X_BANCI[$id]['ore'], 'nu_merge' => X_BANCI[$id]['nu_merge'],
+                'felii' => count(x_felii($id)), 'pret_pornire' => $pretPornireB,
                 'capital' => (float)$b['capital'], 'pornita_la' => (int)$b['pornita_la'], 'valoare' => $val,
                 'randament' => $val === null ? null : $val / (float)$b['capital'] - 1, 'scadere_max' => $dd,
                 'in_pozitie' => $inPoz, 'armate' => $armate, 'vanzari' => $s['vanzari'], 'pozitive' => $s['pozitive'],

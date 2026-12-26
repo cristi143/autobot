@@ -68,12 +68,13 @@ for ($zi = $start - 50 * X_ZI_MS; $zi <= $final; $zi += X_ZI_MS) {
 // ATR-ul din toate zilele disponibile (ca executorul, care vede tot istoricul Binance)
 $zileT = json_decode((string)file_get_contents(sys_get_temp_dir() . '/ijkl-zile-' . md5($ist) . '.json'), true);
 $atr = x_atrZilnic($zileT);
-$porn = (int)$pdo->query("SELECT pornita_la FROM x_banci LIMIT 1")->fetchColumn();
+$pornB = $pdo->query("SELECT banca, pornita_la FROM x_banci")->fetchAll(PDO::FETCH_KEY_PAIR);
 
 $tot = ['intrari_live' => 0, 'intrari_sim' => 0, 'comune' => 0, 'doar_live' => 0, 'doar_sim' => 0, 'iesiri' => 0, 'iesiri_la_minut' => 0];
 $difPret = [];
 foreach (X_BANCI as $b => $_) {
-    $sim = x_simuleazaLumanari($b, $min, $atr, intdiv($porn, X_MIN_MS) * X_MIN_MS + X_MIN_MS, $final, X_CAPITAL / 28);
+    $porn = (int)$pornB[$b];
+    $sim = x_simuleazaLumanari($b, $min, $atr, intdiv($porn, X_MIN_MS) * X_MIN_MS + X_MIN_MS, $final, X_CAPITAL / count(x_felii($b)));
     $st = $pdo->prepare("SELECT * FROM x_tranzactii WHERE banca = ? ORDER BY id"); $st->execute([$b]);
     $live = $st->fetchAll();
     $li = []; foreach ($live as $x) { if ($x['parte'] === 'buy') $li[$x['felie'] . '|' . intdiv((int)$x['moment'], X_MIN_MS)] = $x; }

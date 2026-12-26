@@ -1,5 +1,5 @@
 /**
- * Tabul „ZEC 08–10”: băncile I, J, K, L (iterația din 26.12.2026). Doar citește.
+ * Tabul „ZEC 08–10”: băncile I, J, K, L (iterația din 26.12.2026) și M (o singură felie). Doar citește.
  *
  * Totul vine din `api/ijkl.php`, scris de executorul motor/ijkl.php la fiecare minut.
  * Pagina nu socotește nicio decizie. Nu are nimic în comun cu bot.js / lucru.js în afară
@@ -12,7 +12,8 @@
     I: "ține cel mult 24 h; la 11 h iese dacă nu e cel puțin la intrare + 0,5 ATR",
     J: "ține cel mult 28 h; la 11 h iese dacă nu e cel puțin la intrare + 0,5 ATR",
     K: "ține 24 h, fără verificarea de la 11 h",
-    L: "ține 28 h, fără verificarea de la 11 h"
+    L: "ține 28 h, fără verificarea de la 11 h",
+    M: "o singură felie (08:00, fereastra 140′) cu toți banii; ține 30 h, fără verificare, fără SL"
   };
   var COMISION = 0.00075;
 
@@ -66,7 +67,7 @@
         if (!d || !d.ok) throw new Error(d && d.eroare ? d.eroare : "răspuns neașteptat");
         date = d; banda(""); deseneaza();
       })
-      .catch(function (e) { banda("Nu pot citi băncile I–L de pe server: " + e.message); })
+      .catch(function (e) { banda("Nu pot citi băncile I–M de pe server: " + e.message); })
       .finally(function () { cerere = false; });
   }
   window.ijklIncarca = incarca;
@@ -97,6 +98,7 @@
   function deseneazaBanci() {
     var c = $("x-banci");
     c.textContent = "";
+    var b0 = date.banci[0];
     date.banci.forEach(function (b) {
       var k = el("div", "banca");
       var cap = el("div", "banca-cap");
@@ -106,15 +108,20 @@
       k.appendChild(el("p", "banca-regula", REGULI[b.banca] || ""));
       k.appendChild(el("div", "banca-valoare", nr(b.valoare, 2) + " USDC"));
       k.appendChild(el("div", "banca-dd", "cea mai mare scădere: " + nr(b.scadere_max * 100, 1) + "%"));
-      k.appendChild(el("div", "banca-dd", "în ZEC: " + b.in_pozitie + " din 28 de felii" + (b.armate ? " · armate: " + b.armate : "")));
+      k.appendChild(el("div", "banca-dd", b.felii === 1
+        ? (b.in_pozitie ? "în ZEC" : b.armate ? "armată, așteaptă pragul" : "în USDC")
+        : "în ZEC: " + b.in_pozitie + " din " + b.felii + " de felii" + (b.armate ? " · armate: " + b.armate : "")));
       k.appendChild(el("div", "banca-dd", b.vanzari
         ? b.vanzari + " tranzacții încheiate, " + b.pozitive + " pe plus, în medie " + proc(b.medie_pe_tranzactie)
           + (b.nu_merge ? " · " + b.nu_merge_iesiri + " ieșite la 11 h" : "")
         : "nicio tranzacție încheiată încă"));
       if (b.dobanda > 0.005) k.appendChild(el("div", "banca-dd", "dobândă pe USDC încasată: " + nr(b.dobanda, 2) + " USDC"));
+      if (b0 && b.pornita_la - b0.pornita_la > 3600000) {         // pornită mai târziu decât celelalte (M)
+        k.appendChild(el("div", "banca-dd", "pornită pe " + cand(b.pornita_la) + (b.pret_pornire && date.pret
+          ? "; ZEC ținut de atunci: " + proc(date.pret / b.pret_pornire - 1) : "")));
+      }
       c.appendChild(k);
     });
-    var b0 = date.banci[0];
     $("x-pornire").textContent = b0
       ? "Pornite pe " + cand(b0.pornita_la) + (date.pret_pornire && date.pret
           ? ". ZEC ținut de atunci: " + proc(date.pret / date.pret_pornire - 1) + " (de la " + pretText(date.pret_pornire)
@@ -131,7 +138,9 @@
       var t = el("table", "x-grila");
       var cap = el("tr");
       cap.appendChild(el("th", "", ""));
-      [120, 140, 160, 180].forEach(function (w) { cap.appendChild(el("th", "", w + "′")); });
+      var ferestre = [];
+      date.felii[banca].forEach(function (f) { if (ferestre.indexOf(f.fereastra) < 0) ferestre.push(f.fereastra); });
+      ferestre.sort(function (a, b) { return a - b; }).forEach(function (w) { cap.appendChild(el("th", "", w + "′")); });
       t.appendChild(cap);
       var randuri = {};
       date.felii[banca].forEach(function (f) { (randuri[f.armare] = randuri[f.armare] || []).push(f); });
