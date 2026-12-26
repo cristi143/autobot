@@ -44,12 +44,15 @@ K 24 h, L 28 h. Câte 10.000 USDC, dobândă 3,5% pe USDC. Executor propriu **la
 (`motor/ijkl.php`): intrarea pe tick-urile reale, ieșirea la bid, prețul simulării scris
 alături. Reguli `motor/ijkl-reguli.php`, tabele `x_*` (migrația `2026-12-26-banci-ijkl.sql`),
 API `public/api/ijkl.php`, tabul „ZEC 08–10” (`#zec0810`, `public/ijkl.js`). Probe:
-`ijkl-matematica.php` (72), `ijkl-echivalenta.php` (față de Sim13; referința din
+`ijkl-matematica.php` (80), `ijkl-echivalenta.php` (față de Sim13; referința din
 `cercetare/gen_ijkl.py`), `ijkl-reluare.php` (executorul minut cu minut pe fișiere locale).
 **Tot din 26.12.2026 (seara): banca M** (`plan-banci-ijkl.md` §5b) — aleasă de Cristi, O SINGURĂ
 felie (08:00, fereastra 140) cu 10.000 USDC, 30 h, fără „nu merge”, fără SL. Un rând în `X_BANCI`
 cu cheia `felii`; `x_felii($banca)`. Pornește singură la prima rulare după deploy (executorul
 adaugă orice bancă din `X_BANCI` care lipsește din `x_banci`); fără migrație, fără cron nou.
+**Din 27.12.2026: banca N** (`plan-banci-ijkl.md` §5c) — regulile lui I cu BANI COMUNI: o intrare cumpără
+cu min(USDC liber, valoarea băncii / 7); fără USDC = tranzacție sărită (`poz.fantoma`, armare `sarit`).
+`X_BANCI['N']['comun'] = 7`; `x_comunAduna`/`x_comunSuma`; `x_intra(..., $suma)` lasă restul ca USDC în felie.
 Testate și picate pe ZEC și BTC, de nereluat: banda dinamică, semnalul altei
 monede, filtrul de volum, Fear & Greed. Excepția trece doar pe ZEC.
 Tot de nereluat: execuția cu ordine limită pentru F (16.11.2026) — economie
@@ -63,7 +66,7 @@ publice, niciodată în git.
 **Din 02.12.2026 pagina are trei taburi:** „CR” (Cristi, implicit), „CL”
 (Claude, `#claude`) și „Echilibrare” (`#bancile`, A–G, neschimbate).
 **Din 06.12.2026, al cincilea: „Panică”** (`#panica`, banca H, automată, doar de citit).
-**Din 26.12.2026, al șaselea: „ZEC 08–10”** (`#zec0810`, băncile I–M, doar de citit).
+**Din 26.12.2026, al șaselea: „ZEC 08–10”** (`#zec0810`, băncile I–N, doar de citit).
 **Din 05.12.2026, al patrulea: „AD”** (`#ad`, banca 6, 10.000 USDC de la zero, contul `ad`,
 migrația `2026-12-05-banca-ad.sql`). Butoanele de tranzacționare apar doar în tabul
 băncii contului intrat (`BANCI` în `lucru.js` = `M_STAPAN` în API); restul, de citit.

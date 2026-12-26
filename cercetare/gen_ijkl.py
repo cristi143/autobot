@@ -5,6 +5,8 @@ armare 08:00–10:00 New York din 20 în 20 de minute × ferestre 120–180 din 
 aștept 40%, intru la +0,3 ATR, renunț la −0,3 ATR, ATR15 pe zile, comision 0,075%, alunecare 0,05%,
 dobândă 3,5%/an pe USDC; I = 24 h + «nu merge» 11 h / +0,5 ATR, J = 28 h + același, K = 24 h, L = 28 h.
 Banca M: o singură felie (08:00, fereastra 140) cu toți cei 10.000 USDC, 30 h, fără «nu merge».
+Banca N: tranzacțiile feliilor lui I, cu BANI COMUNI (fiecare intrare cumpără cu min(USDC liber, valoare / 7)),
+socotite ca în historical_data/Simulator/rezultate/2026-12-27_bani_comuni/comuni.py.
 
     python3 cercetare/gen_ijkl.py <dosar> [de_la AAAA-LL-ZZ] [pana_la AAAA-LL-ZZ]
 
@@ -51,6 +53,44 @@ for banca, (hold, stag, felii_b) in BANCI.items():
 
 # minutele, exact cele din memoria simulării (aceeași încălzire: 3 × 15 zile)
 m = z.load_minutes(PAIR, a - 45 * z.DAY_MS, b)
+
+
+def bani_comuni(felii_i, kdiv, t_a, t_b, m, fee=0.00075, rata=0.035):
+    """Banca N din tranzacțiile lui I: la același minut întâi ieșirile, apoi intrările în ordinea feliilor."""
+    import bisect
+    T, O = m.t, m.o
+    px = lambda t: O[min(bisect.bisect_left(T, t), len(T) - 1)]
+    ev = []
+    for k, f in enumerate(felii_i):
+        for t in f["tranzactii"]:
+            ev.append((t["intrare"], 1, k, t))
+            if t["motiv"] != "final":
+                ev.append((t["iesire"], 0, k, t))
+    ev.sort(key=lambda e: (e[0], e[1], e[2]))
+    yr = 365.25 * z.DAY_MS
+    t_a = T[bisect.bisect_left(T, t_a)]                 # ca simularea: banii pornesc la primul minut cu date
+    cash, last, pos, out, sarite = 10000.0, t_a, {}, [[] for _ in felii_i], 0
+    for t, kind, k, tr in ev:
+        cash *= (1 + rata) ** ((t - last) / yr); last = t
+        key = (k, tr["intrare"])
+        if kind == 0:
+            if key in pos:
+                q = pos.pop(key); cash += q * tr["pret_iesire"] * (1 - fee)
+        else:
+            val = cash + sum(q * px(t) for q in pos.values())
+            amt = min(cash, val / kdiv)
+            if amt > 1e-6 * val:
+                q = amt * (1 - fee) / tr["pret_intrare"]
+                pos[key] = q; cash -= amt
+                out[k].append({"intrare": tr["intrare"], "iesire": None if tr["motiv"] == "final" else tr["iesire"],
+                               "cantitate": q, "suma": amt, "motiv": tr["motiv"]})
+            else:
+                sarite += 1
+    return {"felii": out, "sarite": sarite, "usdc_final": cash * (1 + rata) ** ((t_b - last) / yr)}
+
+
+ref["comun"] = {"N": dict(bani_comuni(ref["banci"]["I"], 7, a, b, m), k=7)}
+print("N:", sum(len(f) for f in ref["comun"]["N"]["felii"]), "intrări cu bani,", ref["comun"]["N"]["sarite"], "sărite", flush=True)
 with open(os.path.join(dosar, "ijkl_minute.csv"), "w") as f:
     f.write("t,o,h,l,c\n")
     for i in range(len(m.t)):

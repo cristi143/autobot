@@ -130,5 +130,25 @@ e('valoarea în poziție = ZEC × preț', apr(x_valoare($fi, $te, 210.0), $fi['z
 e('valoarea liberă cu dobânda neîncasată', apr(x_valoare($fo, $te + (int)X_AN_MS, 1.0), $fo['usdc'] * 1.035));
 e('dus-întors la același preț pierde exact 2 comisioane', apr(x_iese($fi, $te, 203.0, 'timp')[0]['usdc'], $u * (1 - X_COMISION) ** 2));
 
+// bani comuni (banca N)
+e('N: 28 de felii, bani comuni 1/7', count(x_felii('N')) === 28 && X_BANCI['N']['comun'] === 7);
+$fl = [];
+for ($k = 0; $k < 4; $k++) { $fl[$k] = x_felieNoua(100.0, $t0); }
+$fl[1] = x_armeaza($fl[1], $t0, 200.0, 10.0, 120);
+$tz = $t0 + (int)(X_AN_MS / 4);
+$dob = x_comunAduna($fl, 1, $tz);
+e('adună: tot USDC-ul în felia care intră, cu dobânda', apr($fl[1]['usdc'], 400 * 1.035 ** 0.25) && $fl[0]['usdc'] === 0.0 && apr($dob, 400 * (1.035 ** 0.25 - 1)));
+$suma = x_comunSuma($fl, 1, $tz, 200.0, 7);
+e('suma = valoarea / 7', apr($suma, 400 * 1.035 ** 0.25 / 7));
+[$fN, $trN] = x_intra($fl[1], 'N', $tz, $tz, 202.0, $suma);
+e('intră doar cu suma, restul rămâne USDC', apr($fN['usdc'], 400 * 1.035 ** 0.25 - $suma) && apr($fN['zec'], $suma * (1 - X_COMISION) / 202.0) && empty($fN['poz']['fantoma']));
+e('valoarea în poziție include USDC-ul ținut', apr(x_valoare($fN, $tz, 210.0), $fN['zec'] * 210.0 + $fN['usdc']));
+[$fO, $trO] = x_iese($fN, $tz + 24 * X_ORA_MS, 210.0, 'timp');
+e('ieșire: restul cu dobândă + vânzarea', apr($fO['usdc'], $fN['usdc'] * x_crestere($tz, $tz + 24 * X_ORA_MS) + $fN['zec'] * 210.0 * (1 - X_COMISION)));
+$fl2 = $fl; $fl2[1]['usdc'] = 0.0;
+e('fără USDC: suma 0 (sărită)', x_comunSuma($fl2, 1, $tz, 200.0, 7) === 0.0);
+[$fF] = x_intra($fl2[1], 'N', $tz, $tz, 202.0, 0.0);
+e('sărită: poziție-fantomă, fără ZEC, ieșirea tot la 24 h', !empty($fF['poz']['fantoma']) && $fF['zec'] === 0.0 && x_scadenta($fF, $tz + 24 * X_ORA_MS) === 'timp');
+
 echo "$ok trec, $rau picate\n";
 exit($rau ? 1 : 0);

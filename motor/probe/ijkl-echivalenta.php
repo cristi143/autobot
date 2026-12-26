@@ -53,6 +53,30 @@ printf("%d minute, %d zile, perioada %s → %s\n", count($min['t']), count($zile
 $rel = fn(float $a, float $b) => abs($a - $b) <= 1e-9 * max(1.0, abs($a), abs($b));
 $caderi = 0; $tot = 0;
 foreach (X_BANCI as $banca => $cfg) {
+    if (!empty($cfg['comun'])) {                       // bani comuni: față de bani_comuni() din gen_ijkl.py
+        $rc = $ref['comun'][$banca] ?? null;
+        if ($rc === null) { echo "  NU  banca $banca lipsește din referință (regenerează cu gen_ijkl.py)\n"; $caderi++; continue; }
+        $rez = x_simuleazaLumanari($banca, $min, $atr, $ref['de_la'], $ref['pana_la'], $ref['capital_felie']);
+        $n = 0; $rau = 0; $prima = null;
+        foreach ($rc['felii'] as $k => $lista) {
+            $php = $rez[$k]['tranzactii']; $j = 0;
+            foreach ($lista as $i => $t) {
+                $b = $php[$j] ?? null; $s = $php[$j + 1] ?? null; $j += 2;
+                $ok = $b !== null && $b['parte'] === 'buy' && $b['t'] === $t['intrare'] && $rel($b['cantitate'], $t['cantitate'])
+                   && $rel($b['valoare'] / (1 - X_COMISION), $t['suma'])
+                   && ($t['iesire'] === null ? $s === null : ($s !== null && $s['t'] === $t['iesire']));
+                if ($t['iesire'] === null) $j--;
+                $n++;
+                if (!$ok) { $rau++; if ($prima === null) $prima = sprintf("felia %d, intrarea %d: PHP %s · ref %s", $k, $i, json_encode([$b['t'] ?? null, $b['cantitate'] ?? null, $s['t'] ?? null]), json_encode([$t['intrare'], $t['cantitate'], $t['iesire']])); }
+            }
+            if ($j < count($php)) { $rau++; if ($prima === null) $prima = "felia $k: PHP are tranzacții în plus"; }
+        }
+        $usdc = 0.0; foreach ($rez as $r) { $usdc += $r['felie']['stare'] === 'pozitie' ? 0 : x_valoare($r['felie'], $ref['pana_la'], 1.0); }
+        $tot += $n; $caderi += $rau;
+        printf("  %-3s banca %s (bani comuni 1/%d): %4d intrări cu bani (%d sărite în referință), %s%s\n", $rau ? 'NU' : 'ok', $banca, $cfg['comun'],
+               $n, $rc['sarite'], $rau ? "$rau diferite" : 'toate identice', $prima ? "\n      prima diferență: $prima" : '');
+        continue;
+    }
     if (!isset($ref['banci'][$banca])) { echo "  NU  banca $banca lipsește din referință (regenerează cu gen_ijkl.py)\n"; $caderi++; continue; }
     $nf = count(x_felii($banca));
     $rez = x_simuleazaLumanari($banca, $min, $atr, $ref['de_la'], $ref['pana_la'], $ref['capital'][$banca] ?? $ref['capital_felie']);

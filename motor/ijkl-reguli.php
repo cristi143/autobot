@@ -18,6 +18,11 @@
  * Banca M (adăugată pe 26.12.2026 seara, aleasă de Cristi): aceleași reguli, dar O SINGURĂ felie
  * (armare 08:00, fereastra 140) cu toți cei 10.000 USDC; ține 30 h, fără «nu merge», fără SL.
  *
+ * Banca N (27.12.2026, preînregistrat în historical_data/Simulator/rezultate/2026-12-27_bani_comuni/):
+ * regulile lui I, dar BANI COMUNI între felii. La o intrare, tot USDC-ul băncii se adună în felia care
+ * intră; ea cumpără cu min(USDC, valoarea băncii / 7) și ține restul ca USDC (cu dobândă). Fără USDC,
+ * tranzacția e „sărită”: felia își urmează semnalul fără bani (poz.fantoma), până la ieșirea ei.
+ *
  * Execuția o alege cine cheamă funcțiile: proba de echivalență dă prețurile simulării
  * (lumânări de 1m + alunecare), executorul live dă prețurile reale (tick-uri, bid).
  */
@@ -49,7 +54,9 @@ const X_BANCI = [
     'K' => ['ore' => 24, 'nu_merge' => false],
     'L' => ['ore' => 28, 'nu_merge' => false],
     'M' => ['ore' => 30, 'nu_merge' => false, 'felii' => [['armare' => 480, 'fereastra' => 140]]],
+    'N' => ['ore' => 24, 'nu_merge' => true, 'comun' => 7],
 ];
+const X_COMUN_MIN = 1e-6;                         // sub atât din valoarea băncii, intrarea e sărită
 
 /** Feliile unei bănci; implicit cele 28, în ordinea grilei Sim13 (armarea, apoi fereastra). */
 function x_felii(string $banca = 'I'): array {
@@ -206,20 +213,22 @@ function x_crestere(int $deLa, int $panaLa): float {
  * $tMin = deschiderea minutului intrării (de aici se socotesc ieșirile), $tExec = momentul execuției.
  * @return array [felia nouă, tranzacția]
  */
-function x_intra(array $f, string $banca, int $tMin, int $tExec, float $pret): array {
+function x_intra(array $f, string $banca, int $tMin, int $tExec, float $pret, ?float $suma = null): array {
     $cfg = X_BANCI[$banca];
     $atr = $f['armat']['atr'];
     $usdc = $f['usdc'] * x_crestere($f['ultim_t'], $tMin);
     $dob = $usdc - $f['usdc'];
-    $q = $usdc * (1 - X_COMISION) / $pret;
+    $inv = $suma === null ? $usdc : min($suma, $usdc);      // bani comuni: doar suma cerută, restul rămâne USDC
+    $q = $inv * (1 - X_COMISION) / $pret;
     $tr = ['parte' => 'buy', 't' => $tExec, 'pret' => $pret, 'cantitate' => $q, 'valoare' => $q * $pret,
-           'comision' => $usdc * X_COMISION, 'usdc_dupa' => 0.0, 'dobanda' => $dob, 'motiv' => 'intrare'];
-    $f['usdc'] = 0.0; $f['zec'] = $q; $f['stare'] = 'pozitie';
+           'comision' => $inv * X_COMISION, 'usdc_dupa' => $usdc - $inv, 'dobanda' => $dob, 'motiv' => 'intrare'];
+    $f['usdc'] = $usdc - $inv; $f['ultim_t'] = $tMin; $f['zec'] = $q; $f['stare'] = 'pozitie';
     $f['poz'] = ['t' => $tExec, 'min' => $tMin, 'pret' => $pret, 'atr' => $atr,
                  'scad_timp' => $tMin + $cfg['ore'] * X_ORA_MS,
                  'scad_stag' => $cfg['nu_merge'] ? $tMin + X_STAG_H * X_ORA_MS : null,
                  'nivel_stag' => $pret + X_STAG_X * $atr,
                  't0' => $f['armat']['t0'], 'p0' => $f['armat']['p0'], 'sus' => $f['armat']['sus']];
+    if ($suma !== null && $q <= 0.0) $f['poz']['fantoma'] = true;
     $f['armat'] = null;
     return [$f, $tr];
 }
@@ -249,9 +258,10 @@ function x_treceVerificarea(array $f): array { $f['poz']['scad_stag'] = null; re
 function x_iese(array $f, int $t, float $pret, string $motiv): array {
     $q = $f['zec'];
     $brut = $q * $pret;
-    $usdc = $brut * (1 - X_COMISION);
+    $rest = $f['usdc'] * x_crestere($f['ultim_t'], $t);       // USDC ținut de felie în poziție (bani comuni); altfel 0
+    $usdc = $rest + $brut * (1 - X_COMISION);
     $tr = ['parte' => 'sell', 't' => $t, 'pret' => $pret, 'cantitate' => $q, 'valoare' => $brut,
-           'comision' => $brut * X_COMISION, 'usdc_dupa' => $usdc, 'dobanda' => 0.0, 'motiv' => $motiv,
+           'comision' => $brut * X_COMISION, 'usdc_dupa' => $usdc, 'dobanda' => $rest - $f['usdc'], 'motiv' => $motiv,
            'pret_intrare' => $f['poz']['pret']];
     $f['usdc'] = $usdc; $f['zec'] = 0.0; $f['stare'] = 'liber'; $f['poz'] = null;
     $f['ultim_t'] = $t; $f['iesire_t'] = $t;
@@ -260,7 +270,40 @@ function x_iese(array $f, int $t, float $pret, string $motiv): array {
 
 /** Valoarea unei felii la momentul $t, cu prețul ZEC $pret (dobânda neîncasată inclusă). */
 function x_valoare(array $f, int $t, float $pret): float {
-    return $f['stare'] === 'pozitie' ? $f['zec'] * $pret : $f['usdc'] * x_crestere($f['ultim_t'], $t);
+    return $f['stare'] === 'pozitie' ? $f['zec'] * $pret + $f['usdc'] * x_crestere($f['ultim_t'], $t)
+                                     : $f['usdc'] * x_crestere($f['ultim_t'], $t);
+}
+
+/* ------------------------------------------------------------------ bani comuni (banca N) */
+
+/** Valoarea băncii (toate feliile) la $t, cu prețul $pret. */
+function x_valoareBanca(array $fl, int $t, float $pret): float {
+    $v = 0.0;
+    foreach ($fl as $f) { $v += x_valoare($f, $t, $pret); }
+    return $v;
+}
+
+/**
+ * Adună tot USDC-ul băncii, cu dobânda până la $t, în felia $kIntra. Întoarce dobânda adunată pe drum.
+ * (Valoarea băncii nu se schimbă; banii doar se mută.)
+ */
+function x_comunAduna(array &$fl, int $kIntra, int $t): float {
+    $tot = 0.0; $dob = 0.0;
+    foreach ($fl as $k => $f) {
+        $u = $f['usdc'] * x_crestere($f['ultim_t'], $t);
+        $dob += $u - $f['usdc'];
+        $tot += $u;
+        $fl[$k]['usdc'] = 0.0; $fl[$k]['ultim_t'] = $t;
+    }
+    $fl[$kIntra]['usdc'] = $tot;
+    return $dob;
+}
+
+/** Cât cumpără felia care intră (după x_comunAduna): min(USDC, valoarea băncii / k); 0 = sărită. */
+function x_comunSuma(array $fl, int $kIntra, int $t, float $pretMarcare, int $kDiv): float {
+    $v = x_valoareBanca($fl, $t, $pretMarcare);
+    $s = min($fl[$kIntra]['usdc'], $v / $kDiv);
+    return $s > X_COMUN_MIN * $v ? $s : 0.0;
 }
 
 /* ------------------------------------------------------------------ armarea la un minut */
@@ -294,6 +337,7 @@ function x_armariInMinut(int $tMinut, int $prev): array {
  */
 function x_simuleazaLumanari(string $banca, array $min, array $atr, int $deLa, int $panaLa, float $capitalFelie): array {
     $felii = x_felii($banca);
+    $comun = X_BANCI[$banca]['comun'] ?? 0;
     $T = $min['t']; $n = count($T);
     $i = 0; while ($i < $n && $T[$i] < $deLa) { $i++; }
     if ($i >= $n) return [];
@@ -310,8 +354,9 @@ function x_simuleazaLumanari(string $banca, array $min, array $atr, int $deLa, i
                 if (!x_nuMerge($f, $m['o'])) { $st[$k] = x_treceVerificarea($f); continue; }
                 $s = 'nu merge';
             }
+            $fantoma = !empty($f['poz']['fantoma']);
             [$st[$k], $x] = x_iese($f, $m['t'], $m['o'] * (1 - X_ALUNECARE_SIM), $s);
-            $tr[$k][] = $x;
+            if (!$fantoma) $tr[$k][] = $x;
         }
         // 2. armările care cad în minutul ăsta
         $arm = x_armariInMinut($m['t'], $prev);
@@ -329,7 +374,13 @@ function x_simuleazaLumanari(string $banca, array $min, array $atr, int $deLa, i
             if ($f['stare'] !== 'armat') continue;
             $d = x_judecaLumanare($f['armat'], $m);
             if ($d === null) continue;
-            if ($d['fel'] === 'intrare') {
+            if ($d['fel'] === 'intrare' && $comun) {
+                $dob = x_comunAduna($st, $k, $m['t']);
+                $suma = x_comunSuma($st, $k, $m['t'], $m['o'], $comun);
+                [$st[$k], $x] = x_intra($st[$k], $banca, $m['t'], $m['t'], $d['pret'] * (1 + X_ALUNECARE_SIM), $suma);
+                $x['dobanda'] += $dob;
+                if ($suma > 0) $tr[$k][] = $x;
+            } elseif ($d['fel'] === 'intrare') {
                 [$st[$k], $x] = x_intra($f, $banca, $m['t'], $m['t'], $d['pret'] * (1 + X_ALUNECARE_SIM));
                 $tr[$k][] = $x;
             } else {

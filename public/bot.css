@@ -181,6 +181,7 @@ h2 { font-size: 1.05rem; margin: 0 0 0.4rem; }
 .x-poz { background: var(--muted); }
 .x-poz.x-sus { background: var(--sus); }
 .x-poz.x-jos { background: var(--jos); }
+.x-fantoma { background: repeating-linear-gradient(45deg, var(--umplere) 0 3px, var(--muted) 3px 4px); }
 @media (max-width: 900px) {
   .x-banci, .x-grile { grid-template-columns: repeat(2, 1fr); }
 }

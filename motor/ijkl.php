@@ -1,6 +1,6 @@
 <?php
 /**
- * Executorul băncilor I, J, K, L și M (ZEC 08:00–10:00 New York, iterația din 26.12.2026) — din cron,
+ * Executorul băncilor I, J, K, L, M și N (ZEC 08:00–10:00 New York, iterația din 26.12.2026) — din cron,
  * LA FIECARE MINUT. Regulile: ijkl-reguli.php; planul: docs/plan-banci-ijkl.md.
  *
  * O RULARE:
@@ -281,7 +281,19 @@ try {
                 }
                 if ($dt['fel'] === 'intrare') {
                     $pretSim = $dl !== null && $dl['fel'] === 'intrare' ? $dl['pret'] * (1 + X_ALUNECARE_SIM) : null;
-                    [$f, $x] = x_intra($f, $b, $m['t'], $dt['t'], $dt['pret']);
+                    $comun = X_BANCI[$b]['comun'] ?? 0;
+                    $suma = null;
+                    if ($comun) {                       // banca N: tot USDC-ul băncii vine în felia asta, cumpără 1/7 din valoare
+                        $dobC = x_comunAduna($fl, $k, $m['t']);
+                        $suma = x_comunSuma($fl, $k, $m['t'], $m['o'], $comun);
+                    }
+                    [$f, $x] = x_intra($f, $b, $m['t'], $dt['t'], $dt['pret'], $suma);
+                    if ($comun) $x['dobanda'] += $dobC;
+                    if ($suma !== null && $suma <= 0.0) {
+                        $rezArmare($b, $k, $a['t0'], 'sarit', $dt['t']);
+                        spune("$b/$k: semnal, dar fără USDC liber: sărită");
+                        continue;
+                    }
                     if ($nota === '' && isset($dt['declansare']) && $dt['declansare'] != $dt['pret']) {
                         $nota = 'declanșat la ' . rtrim(rtrim(sprintf('%.4f', $dt['declansare']), '0'), '.');
                     }
@@ -317,7 +329,9 @@ try {
                     $s = 'nu merge';
                 }
                 $t0 = $f['poz']['t0'];
+                $fantoma = !empty($f['poz']['fantoma']);
                 [$f, $x] = x_iese($f, $ACUM, $bid, $s);
+                if ($fantoma) { spune("$b/$k: tranzacția sărită s-a încheiat ($s)"); continue; }
                 $intarziere = $ACUM - $scad;
                 $scrieTr($b, $k, $x, $pretSim, $scad, $t0, $intarziere > 2 * X_MIN_MS ? 'întârziat ' . round($intarziere / 60000) . ' min' : '');
                 spune("$b/$k: vândut la $bid ($s)");
@@ -341,7 +355,7 @@ try {
     if ($pret !== null && ($motor['ora_evolutie'] === null || (int)$motor['ora_evolutie'] < $ora)) {
         foreach ($felii as $b => $fl) {
             $v = 0.0; $n = 0;
-            foreach ($fl as $f) { $v += x_valoare($f, $ACUM, $pret); $n += $f['stare'] === 'pozitie' ? 1 : 0; }
+            foreach ($fl as $f) { $v += x_valoare($f, $ACUM, $pret); $n += $f['stare'] === 'pozitie' && empty($f['poz']['fantoma']) ? 1 : 0; }
             $pdo->prepare("INSERT INTO x_evolutie (banca, ora, valoare, pret, in_pozitie) VALUES (?, ?, ?, ?, ?)")
                 ->execute([$b, $ora, dec($v, 8), dec($pret, 8), $n]);
         }

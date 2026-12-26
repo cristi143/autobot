@@ -1,4 +1,4 @@
-# Plan — băncile I, J, K, L (și M): ZEC, armare zilnică 08:00–10:00 New York
+# Plan — băncile I, J, K, L (și M, N): ZEC, armare zilnică 08:00–10:00 New York
 
 Scris pe 26.12.2026, la cererea lui Cristi, după testele pas cu pas ale ieșirilor
 (`historical_data/Simulator/rezultate/2026-12-26_iesiri_pas_cu_pas/JURNAL.md`).
@@ -127,6 +127,25 @@ ambele din clipa pornirii lui M. Întrebarea e una singură: o felie aleasă de 
 celor 28? Cu ~40–50 de tranzacții pe an, un an nu va despărți norocul de avantaj; se scrie
 asta odată cu rezultatul.
 
+## 5c. Banca N — regulile lui I cu bani comuni (27.12.2026)
+
+Cererea lui Cristi: „ceva care să crească profitul” (acceptă căderea mai mare). Observația: la I, o felie
+stă în ZEC ~8% din timp, deci peste 90% din bancă așteaptă în USDC. Preînregistrat
+(`historical_data/Simulator/rezultate/2026-12-27_bani_comuni/`): semnalele și ieșirile lui I neschimbate; când
+o felie intră, cumpără cu **min(USDC liber, valoarea băncii / k)**, valoarea marcată la deschiderea minutului;
+fără USDC liber, tranzacția se sare, dar felia își urmează semnalul (rămâne ocupată până la ieșirea ei).
+k = 7 ales pe 2019–2023; pe 2023–2026, o singură dată: +87,2%/an (I +57,1%), cădere 48,1% (I 32,7%) → trece.
+Toată perioada: +77,5%/an, cădere 55,4% (I: +46%, 34,6%).
+
+Implementare: fără migrație. Banii stau tot în felii: la o intrare, `x_comunAduna` mută tot USDC-ul băncii
+(cu dobânda) în felia care intră, `x_comunSuma` dă suma, `x_intra(..., $suma)` cumpără doar cu ea și felia
+ține restul ca USDC (cu dobândă) cât e în poziție. Tranzacția sărită = `poz.fantoma`, fără rânduri în
+`x_tranzactii`; armarea are rezultatul `sarit`. Pentru I–M socoteala e bit cu bit aceeași (USDC-ul ținut e 0).
+Proba de echivalență compară N cu `bani_comuni()` din `cercetare/gen_ijkl.py` (aceeași logică ca testul).
+
+Citirea, la aceleași date: N față de I, din ziua pornirii lui N. Întrebarea: crește profitul pe date noi,
+cu căderea în limitele testului? N nu e semnal nou: dacă intrarea își pierde avantajul, N pierde mai repede.
+
 ## 6. Unde stă
 
 | Piesă | Fișier |
@@ -136,7 +155,7 @@ asta odată cu rezultatul.
 | Migrație | `baza-de-date/migratii/2026-12-26-banci-ijkl.sql` (6 tabele `x_*`) |
 | API (doar GET) | `public/api/ijkl.php` |
 | Tab | `public/pagina.html` (`tab-ijkl`) · `public/ijkl.js` · stiluri în `bot.css` |
-| Probe | `motor/probe/ijkl-matematica.php` (72) · `ijkl-echivalenta.php` (față de Sim13; cu M, pe ZECUSDC 2025-01 … 2026-12-20: 6.367 de tranzacții identice, M 49) · `ijkl-reluare.php` (executorul minut cu minut, pe fișiere) |
+| Probe | `motor/probe/ijkl-matematica.php` (80) · `ijkl-echivalenta.php` (față de Sim13; cu M și N, pe ZECUSDC 2025-01 … 2026-12-20: 7.234 identice, M 49, N 867 intrări cu bani) · `ijkl-reluare.php` (executorul minut cu minut, pe fișiere) |
 | Referința echivalenței | `cercetare/gen_ijkl.py` → dosar în afara git |
 
 Proba de reluare (26.12.2026): 4 zile din martie 2026, 5.760 de rulări — aceleași 156

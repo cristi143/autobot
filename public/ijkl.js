@@ -1,5 +1,5 @@
 /**
- * Tabul „ZEC 08–10”: băncile I, J, K, L (iterația din 26.12.2026) și M (o singură felie). Doar citește.
+ * Tabul „ZEC 08–10”: băncile I, J, K, L (iterația din 26.12.2026), M (o singură felie) și N (bani comuni). Doar citește.
  *
  * Totul vine din `api/ijkl.php`, scris de executorul motor/ijkl.php la fiecare minut.
  * Pagina nu socotește nicio decizie. Nu are nimic în comun cu bot.js / lucru.js în afară
@@ -13,7 +13,8 @@
     J: "ține cel mult 28 h; la 11 h iese dacă nu e cel puțin la intrare + 0,5 ATR",
     K: "ține 24 h, fără verificarea de la 11 h",
     L: "ține 28 h, fără verificarea de la 11 h",
-    M: "o singură felie (08:00, fereastra 140′) cu toți banii; ține 30 h, fără verificare, fără SL"
+    M: "o singură felie (08:00, fereastra 140′) cu toți banii; ține 30 h, fără verificare, fără SL",
+    N: "ca I, dar cu bani comuni: fiecare intrare cumpără cu 1/7 din valoarea băncii, cât e USDC liber"
   };
   var COMISION = 0.00075;
 
@@ -67,7 +68,7 @@
         if (!d || !d.ok) throw new Error(d && d.eroare ? d.eroare : "răspuns neașteptat");
         date = d; banda(""); deseneaza();
       })
-      .catch(function (e) { banda("Nu pot citi băncile I–M de pe server: " + e.message); })
+      .catch(function (e) { banda("Nu pot citi băncile I–N de pe server: " + e.message); })
       .finally(function () { cerere = false; });
   }
   window.ijklIncarca = incarca;
@@ -110,7 +111,10 @@
       k.appendChild(el("div", "banca-dd", "cea mai mare scădere: " + nr(b.scadere_max * 100, 1) + "%"));
       k.appendChild(el("div", "banca-dd", b.felii === 1
         ? (b.in_pozitie ? "în ZEC" : b.armate ? "armată, așteaptă pragul" : "în USDC")
-        : "în ZEC: " + b.in_pozitie + " din " + b.felii + " de felii" + (b.armate ? " · armate: " + b.armate : "")));
+        : "în ZEC: " + b.in_pozitie + " din " + b.felii + " de felii" + (b.armate ? " · armate: " + b.armate : "")
+          + (b.sarite_acum ? " · sărite (fără bani): " + b.sarite_acum : "")));
+      if (b.comun && b.valoare) k.appendChild(el("div", "banca-dd", "în ZEC acum: " + nr(b.in_zec, 2) + " USDC ("
+        + nr(100 * b.in_zec / b.valoare, 0) + "% din bancă)"));
       k.appendChild(el("div", "banca-dd", b.vanzari
         ? b.vanzari + " tranzacții încheiate, " + b.pozitive + " pe plus, în medie " + proc(b.medie_pe_tranzactie)
           + (b.nu_merge ? " · " + b.nu_merge_iesiri + " ieșite la 11 h" : "")
@@ -149,7 +153,8 @@
         tr.appendChild(el("th", "", ora));
         randuri[ora].forEach(function (f) {
           var td = el("td");
-          var p = el("span", "x-patrat " + (f.stare === "pozitie" ? "x-poz" : f.stare === "armat" ? "x-armat" : "x-liber"));
+          var p = el("span", "x-patrat " + (f.stare === "pozitie" ? "x-poz" : f.stare === "armat" ? "x-armat"
+            : f.stare === "sarita" ? "x-fantoma" : "x-liber"));
           var titlu = banca + " · armare " + f.armare + " NY · fereastra " + f.fereastra + " min · valoare " + nr(f.valoare, 2) + " USDC";
           if (f.stare === "pozitie") {
             titlu += "\nîn ZEC de la " + cand(f.intrat_la) + ", intrat la " + pretText(f.pret_intrare)
@@ -157,6 +162,9 @@
               + (f.verificare_la ? "\nverificarea de la 11 h: " + cand(f.verificare_la) + ", rămâne peste " + pretText(f.nivel_verificare) : "")
               + "\niese cel târziu la " + cand(f.iese_la);
             if (f.acum_fata_de_intrare !== null) p.classList.add(f.acum_fata_de_intrare >= 0 ? "x-sus" : "x-jos");
+          } else if (f.stare === "sarita") {
+            titlu += "\nsemnal la " + cand(f.intrat_la) + ", dar fără USDC liber: tranzacție sărită; felia își urmează semnalul"
+              + " fără bani până la " + cand(f.iese_la);
           } else if (f.stare === "armat") {
             titlu += "\narmată: referința " + pretText(f.p0) + "; cumpără peste " + pretText(f.sus) + ", renunță sub "
               + pretText(f.jos) + "\npragurile contează de la " + oraNY(f.de_la) + " până la " + oraNY(f.pana_la) + " (ora NY)";
@@ -175,6 +183,7 @@
       if (az.intrare) parti.push(az.intrare + " intrări");
       if (az.renunt) parti.push(az.renunt + " renunțări");
       if (az.nimic) parti.push(az.nimic + " fără prag");
+      if (az.sarit) parti.push(az.sarit + " sărite (fără bani)");
       if (az.in_fereastra) parti.push(az.in_fereastra + " în fereastră");
       bloc.appendChild(el("div", "mic", parti.length ? "azi: " + parti.join(", ") : "azi: nicio armare încă"));
       c.appendChild(bloc);

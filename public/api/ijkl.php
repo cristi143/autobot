@@ -1,6 +1,6 @@
 <?php
 /**
- * API-ul băncilor I, J, K, L și M (ZEC 08:00–10:00 New York, iterația din 26.12.2026) — DOAR CITIRE.
+ * API-ul băncilor I, J, K, L, M și N (ZEC 08:00–10:00 New York, iterația din 26.12.2026) — DOAR CITIRE.
  * Le scrie executorul motor/ijkl.php, din cron, la fiecare minut. Planul: docs/plan-banci-ijkl.md.
  *
  *   GET -> băncile (valoare, randament, cea mai mare scădere, câte felii în poziție), feliile
@@ -43,9 +43,12 @@ foreach ($pdo->query("SELECT banca, felie, date_felie FROM x_felii ORDER BY banc
     $stari[$r['banca']][$k] = $f;
     $x = ['felie' => $k, 'armare' => x_hhmm($fd['armare']), 'fereastra' => $fd['fereastra'], 'stare' => $f['stare'],
           'valoare' => $pret === null ? null : x_valoare($f, $acum, $pret)];
-    if ($f['stare'] === 'pozitie') {
+    if ($f['stare'] === 'pozitie' && !empty($f['poz']['fantoma'])) {
+        $x['stare'] = 'sarita';                    // banca N: semnal fără USDC liber; felia își urmează semnalul fără bani
+        $x += ['intrat_la' => $f['poz']['t'], 'iese_la' => $f['poz']['scad_timp']];
+    } elseif ($f['stare'] === 'pozitie') {
         $p = $f['poz'];
-        $x += ['pret_intrare' => $p['pret'], 'intrat_la' => $p['t'], 'iese_la' => $p['scad_timp'],
+        $x += ['pret_intrare' => $p['pret'], 'usdc_tinut' => $f['usdc'], 'intrat_la' => $p['t'], 'iese_la' => $p['scad_timp'],
                'verificare_la' => $p['scad_stag'], 'nivel_verificare' => $p['scad_stag'] === null ? null : $p['nivel_stag'],
                'acum_fata_de_intrare' => $pret === null ? null : $pret / $p['pret'] - 1];
     } elseif ($f['stare'] === 'armat') {
@@ -97,15 +100,19 @@ foreach ($pdo->query("SELECT * FROM x_banci ORDER BY banca") as $b) {
         if ($pretPornireB === null) $pretPornireB = (float)$v['pret'];
         $varf = max($varf, $x); if ($varf > 0) $dd = max($dd, 1 - $x / $varf);
     }
-    $val = null; $inPoz = 0; $armate = 0;
+    $val = null; $inPoz = 0; $armate = 0; $sarite = 0; $inZec = 0.0;
     if ($pret !== null && isset($stari[$id])) {
         $val = 0.0;
-        foreach ($stari[$id] as $f) { $val += x_valoare($f, $acum, $pret); $inPoz += $f['stare'] === 'pozitie' ? 1 : 0; $armate += $f['stare'] === 'armat' ? 1 : 0; }
+        foreach ($stari[$id] as $f) {
+            $val += x_valoare($f, $acum, $pret); $armate += $f['stare'] === 'armat' ? 1 : 0;
+            if ($f['stare'] === 'pozitie') { if (!empty($f['poz']['fantoma'])) $sarite++; else { $inPoz++; $inZec += $f['zec'] * $pret; } }
+        }
         $varf = max($varf, $val); if ($varf > 0) $dd = max($dd, 1 - $val / $varf);
     }
     $s = $stat[$id] ?? ['vanzari' => 0, 'suma' => 0.0, 'pozitive' => 0, 'dobanda' => 0.0, 'nu_merge' => 0];
     $banci[] = ['banca' => $id, 'ore' => X_BANCI[$id]['ore'], 'nu_merge' => X_BANCI[$id]['nu_merge'],
-                'felii' => count(x_felii($id)), 'pret_pornire' => $pretPornireB,
+                'felii' => count(x_felii($id)), 'pret_pornire' => $pretPornireB, 'comun' => X_BANCI[$id]['comun'] ?? 0,
+                'sarite_acum' => $sarite, 'in_zec' => $val === null ? null : $inZec,
                 'capital' => (float)$b['capital'], 'pornita_la' => (int)$b['pornita_la'], 'valoare' => $val,
                 'randament' => $val === null ? null : $val / (float)$b['capital'] - 1, 'scadere_max' => $dd,
                 'in_pozitie' => $inPoz, 'armate' => $armate, 'vanzari' => $s['vanzari'], 'pozitive' => $s['pozitive'],
