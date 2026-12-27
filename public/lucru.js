@@ -40,6 +40,24 @@
     if (text !== undefined) e.textContent = text;
     return e;
   }
+  // Explicațiile: un „i” mic; textul apare la hover, la focus sau la click (click din nou / în afară = închis).
+  function semnInfo(text) {
+    var s = el("span", "m-info"); s.tabIndex = 0; s.setAttribute("role", "button"); s.setAttribute("aria-label", "Explicație");
+    s.appendChild(el("span", "m-info-semn", "i"));
+    var t = el("span", "m-info-text", text); t.setAttribute("role", "tooltip");
+    s.appendChild(t);
+    s.addEventListener("click", function (ev) {
+      ev.preventDefault(); ev.stopPropagation();        // într-un <label>, click-ul nu mai mută cursorul în câmp
+      var era = s.classList.contains("deschis");
+      Array.prototype.forEach.call(document.querySelectorAll(".m-info.deschis"), function (x) { x.classList.remove("deschis"); });
+      if (!era) s.classList.add("deschis");
+    });
+    return s;
+  }
+  document.addEventListener("click", function () {
+    Array.prototype.forEach.call(document.querySelectorAll(".m-info.deschis"), function (x) { x.classList.remove("deschis"); });
+  });
+
   /** „1.234,5" sau „1234.5" → 1234.5; gol → null; greșit → NaN */
   function citeste(t) {
     t = String(t || "").replace(/\s/g, "");
@@ -90,7 +108,9 @@
     r("card-ordin").hidden = !editabila;
     r("reset-zona").hidden = !editabila;
     if (!editabila) radacina.querySelector(".m-grila").classList.add("o-coloana");
-    r("automate-sub").textContent = editabila ? "se execută pe server, și cu pagina închisă" : "puse de " + info.om;
+    r("automate-sub").textContent = editabila ? "" : "puse de " + info.om;
+    if (editabila) radacina.querySelector(".m-automate .m-titlu").appendChild(semnInfo(
+      "Se execută pe server, la fiecare minut, și cu pagina închisă."));
 
     /* ---- mesaje ---- */
     function mesaj(nume, text, fel, temporar) {
@@ -275,14 +295,15 @@
     /* ---- TP / SL ---- */
     function campPret(eticheta, cheie, valoareInit, cls, unitate, explicatie) {
       var l = el("label", "m-auto-camp " + cls);
-      l.appendChild(el("span", "m-auto-eticheta", eticheta));
+      var et = el("span", "m-auto-eticheta", eticheta);
+      if (explicatie) et.appendChild(semnInfo(explicatie));
+      l.appendChild(et);
       var c = el("span", "m-camp mic");
       var i = el("input"); i.type = "text"; i.inputMode = "decimal"; i.autocomplete = "off";
       i.placeholder = "nesetat"; i.setAttribute("data-c", cheie); i.value = pretCamp(valoareInit);
       c.appendChild(i); c.appendChild(el("span", "m-camp-unitate", unitate || "USDC"));
       l.appendChild(c);
       l.appendChild(el("span", "m-auto-indiciu"));
-      if (explicatie) l.appendChild(el("span", "m-auto-explicatie", explicatie));
       return l;
     }
 
@@ -321,15 +342,16 @@
       if (tpslMurdar && b.zec > 0) { actualizeazaIndicii(); return; }   // nu rescriem ce a scris utilizatorul
       c.textContent = "";
       var cap = el("div", "m-auto-titlu");
-      cap.appendChild(el("span", "", "Take profit / Stop loss / Trailing"));
+      var tit = el("span", "", "Take profit / Stop loss / Trailing");
+      if (editabila) tit.appendChild(semnInfo("TP, SL și trailing-ul stau active deodată: primul prag atins vinde tot și le șterge "
+        + "pe toate. Gol = nu face nimic. Se pun pe o poziție deschisă — sau le atașezi unui ordin de cumpărare la preț."));
+      cap.appendChild(tit);
       var areTpSl = b.tp !== null || b.sl !== null || !!b.trail;
       cap.appendChild(el("span", "m-stare " + (b.zec > 0 && areTpSl ? "activ" : ""), b.zec > 0 ? (areTpSl ? "activ" : "nesetat") : "fără poziție"));
       c.appendChild(cap);
 
       if (!(b.zec > 0)) {
-        c.appendChild(el("p", "m-auto-gol", editabila
-          ? "Nu ai ZEC acum. TP, SL și trailing-ul se pun pe o poziție deschisă — sau le atașezi unui ordin de cumpărare la preț."
-          : info.om + " nu are ZEC acum."));
+        c.appendChild(el("p", "m-auto-gol", editabila ? "Nu ai ZEC acum." : info.om + " nu are ZEC acum."));
         return;
       }
       if (!editabila) {
@@ -338,19 +360,18 @@
         c.appendChild(randTrail(b.trail));
         return;
       }
-      c.appendChild(el("p", "m-auto-explicatie", "TP, SL și trailing-ul stau active deodată: primul prag atins vinde tot "
-        + "și le șterge pe toate. Gol = nu face nimic."));
       c.appendChild(recomandareRand(function () { return v.stare.pozitie.pret_mediu; }, s.comision / 100));
       c.appendChild(campPret("Take profit", "tp", b.tp, "tp", null,
-        "setat — Plafon. Când ZEC urcă până aici, se vinde tot, chiar dacă trailing-ul ar fi lăsat câștigul să crească."));
+        "Plafon: când ZEC urcă până aici, se vinde tot, chiar dacă trailing-ul ar fi lăsat câștigul să crească."));
       c.appendChild(campPret("Stop loss", "sl", b.sl, "sl", null,
-        "setat — Podea. Pe scădere se vinde la cel mai sus dintre SL și pragul trailing-ului; "
+        "Podea: pe scădere se vinde la cel mai sus dintre SL și pragul trailing-ului; "
         + "după ce pragul trailing-ului trece peste SL, SL-ul nu mai contează."));
       var dub = el("div", "m-auto-dublu");
       dub.appendChild(campPret("Trailing", "trail_pct", b.trail ? b.trail.pct : null, "tr", "%",
-        "setat — Stop care urcă după preț. Se vinde tot când ZEC coboară cu X% sub cel mai mare preț atins; "
+        "Stop care urcă după preț: se vinde tot când ZEC coboară cu X% sub cel mai mare preț atins; "
         + "pragul urcă odată cu vârful și nu coboară niciodată."));
-      dub.appendChild(campPret("Pornește la (opțional)", "trail_activare", b.trail ? b.trail.activare : null, "ta"));
+      dub.appendChild(campPret("Pornește la (opțional)", "trail_activare", b.trail ? b.trail.activare : null, "ta", null,
+        "Prețul de la care pornește trailing-ul. Gol = pornește de la prețul de acum."));
       c.appendChild(dub);
       var sug = sugestieTrail(true);
       c.appendChild(sug);
@@ -423,11 +444,9 @@
       var act = citeste((c.querySelector('[data-c="trail_activare"]') || {}).value);
       Array.prototype.forEach.call(c.querySelectorAll(".m-auto-camp"), function (l) {
         var i = l.querySelector("input"), x = citeste(i.value), k = i.getAttribute("data-c"), t = "";
-        var ex = l.querySelector(".m-auto-explicatie");
-        if (ex) ex.hidden = x !== null;                    // explicația (TP, SL, trailing), doar lângă „nesetat”
         if (k === "trail_pct") {
           var bun = x !== null && !isNaN(x) && x >= 0.1 && x <= 50;
-          if (x === null) t = "nesetat — fără trailing";
+          if (x === null) t = "";
           else if (!bun) t = "între 0,1% și 50%";
           else if (act !== null && isNaN(act)) t = "";
           else {
@@ -437,10 +456,10 @@
           }
           l.querySelector(".m-camp").classList.toggle("gresit", x !== null && !bun);
         } else if (k === "trail_activare") {
-          t = x === null ? "gol = pornește de la prețul de acum" : (isNaN(x) ? "preț greșit" : indiciuPrag(x, true));
+          t = x === null ? "" : (isNaN(x) ? "preț greșit" : indiciuPrag(x, true));
           l.querySelector(".m-camp").classList.toggle("gresit", isNaN(x));
         } else {
-          t = x === null ? "nesetat — nu se vinde automat" : (isNaN(x) ? "preț greșit" : indiciuPrag(x));
+          t = x === null ? "" : (isNaN(x) ? "preț greșit" : indiciuPrag(x));
           l.querySelector(".m-camp").classList.toggle("gresit", isNaN(x));
         }
         l.querySelector(".m-auto-indiciu").textContent = t;
@@ -473,7 +492,10 @@
       var s = v.stare, c = r("panou-cumpara");
       c.textContent = "";
       var cap = el("div", "m-auto-titlu");
-      cap.appendChild(el("span", "", "Cumpără la preț"));
+      var titC = el("span", "", "Cumpără la preț");
+      if (editabila) titC.appendChild(semnInfo("Un ordin de cumpărare care așteaptă prețul: sub prețul de acum = limită "
+        + "(cumpără la scădere), peste = stop (cumpără la spargere). Poți atașa TP, SL și trailing, care pornesc la cumpărare."));
+      cap.appendChild(titC);
       cap.appendChild(el("span", "m-stare " + (s.ordin ? "activ" : ""), s.ordin ? "în așteptare" : "niciun ordin"));
       c.appendChild(cap);
 
@@ -500,7 +522,8 @@
         return;
       }
 
-      var p = campPret("Preț", "pret", null, "pret");
+      var p = campPret("Preț", "pret", null, "pret", null,
+        "Sub prețul de acum = limită (cumpără la scădere); peste = stop (cumpără la spargere).");
       p.querySelector("input").placeholder = carte ? pretCamp(carte.ask) : "0,00";
       c.appendChild(p);
       var sumaL = el("label", "m-auto-camp");
@@ -527,7 +550,8 @@
       c.appendChild(dub);
       var dt = el("div", "m-auto-dublu");
       dt.appendChild(campPret("Trailing (opțional)", "trail_pct", null, "tr", "%"));
-      dt.appendChild(campPret("Pornește la (opțional)", "trail_activare", null, "ta"));
+      dt.appendChild(campPret("Pornește la (opțional)", "trail_activare", null, "ta", null,
+        "Prețul de la care pornește trailing-ul. Gol = de la cumpărare."));
       c.appendChild(dt);
       c.appendChild(sugestieTrail());
       var pl = el("button", "m-buton principal lat", "Plasează ordinul"); pl.type = "button"; pl.setAttribute("data-c", "plaseaza");
@@ -573,7 +597,7 @@
       var rec = c.querySelector(".m-recomandare"); if (rec && rec.umple) rec.umple();
       var f = formularCumpara();
       var ind = c.querySelector(".m-auto-camp.pret .m-auto-indiciu");
-      if (f.pret === null || isNaN(f.pret) || !carte) ind.textContent = "Sub prețul de acum = limită (la scădere); peste = stop (la spargere).";
+      if (f.pret === null || isNaN(f.pret) || !carte) ind.textContent = "";
       else {
         var lim = f.pret < carte.ask;
         ind.textContent = (lim ? "Limită: cumpără dacă scade la " : "Stop: cumpără dacă urcă la ") + nr(f.pret, 2)
@@ -590,7 +614,7 @@
       lt.textContent = !okP || !okT || !okA ? "" : (f.tac === null || f.tac <= f.pret
         ? "prag inițial " + nr(f.pret * (1 - f.tpc / 100), 2) + ", apoi urcă după preț"
         : "de la " + nr(f.tac, 2) + " pragul e " + nr(f.tac * (1 - f.tpc / 100), 2) + ", apoi urcă");
-      la.textContent = f.tac === null ? (okT ? "gol = de la cumpărare" : "") : (!okP || isNaN(f.tac) ? "" : semn((f.tac / f.pret - 1) * 100, 2) + "% față de cumpărare");
+      la.textContent = f.tac === null ? "" : (!okP || isNaN(f.tac) ? "" : semn((f.tac / f.pret - 1) * 100, 2) + "% față de cumpărare");
       Array.prototype.forEach.call(c.querySelectorAll(".m-procente button"), function (bt) {
         bt.classList.toggle("activ", cump.procent !== null && +bt.getAttribute("data-p") === cump.procent);
       });
@@ -630,7 +654,9 @@
       if (iaMurdar && editabila) return;             // nu rescriem ce scrie utilizatorul
       c.textContent = "";
       var R = a.regula;
-      c.appendChild(el("p", "m-ia-regula",
+      var titIa = card.querySelector(".m-titlu");
+      var vechiInfo = titIa.querySelector(".m-info"); if (vechiInfo) vechiInfo.remove();
+      titIa.appendChild(semnInfo(
         "Intrarea, după simulator: la " + R.armare + " New York ia prețul de referință; după " + R.astept + "% din fereastra de "
         + R.fereastra + " de minute, dacă ZEC urcă cu " + nr(R.y, 1) + " ATR (pe " + R.atr_n + " zile) peste el, cumpără; dacă scade întâi cu "
         + nr(R.x, 1) + " ATR, renunță pentru ziua aceea. Dacă banca are deja ZEC, sare ziua. Ieșirea: la cumpărare se pune singură "
@@ -793,7 +819,11 @@
   // cuAuto: lângă buton, bifa „auto-update” (doar la poziția deschisă, nu la cumpărarea la preț).
   function sugestieTrail(cuAuto) {
     var d = el("div", "m-sugestie");
-    d.appendChild(el("span", "m-sugestie-text"));
+    var tx = el("span", "m-sugestie-text");
+    d.appendChild(tx);
+    d.appendChild(semnInfo("Trailing-ul sugerat = 2,5 × cât se mișcă ZEC pe oră (media ultimelor 24 de ore, ATR pe lumânări "
+      + "de 1h). Mai strâns, îl atinge zgomotul." + (cuAuto ? " Auto-update: trailing-ul ia singur valoarea sugerată când se "
+      + "schimbă (o face serverul, la fiecare minut); nu o ia dacă pragul nou ar trece peste prețul de acum." : "")));
     var rand = el("div", "m-sugestie-rand");
     var b = el("button", "m-sugestie-buton"); b.type = "button";
     b.addEventListener("click", function () {
@@ -818,10 +848,9 @@
   }
   function umpleSugestie(d) {
     var t = d.querySelector(".m-sugestie-text"), b = d.querySelector(".m-sugestie-buton");
-    if (!miscare) { t.textContent = "Se calculează cât se mișcă ZEC pe oră…"; b.hidden = true; return; }
+    if (!miscare) { t.textContent = "Se calculează…"; b.hidden = true; return; }
     var s = procentText(trailSugerat());
-    t.textContent = "ZEC se mișcă acum ~" + nr(miscare.pct, 1) + "% pe oră (media ultimelor 24 de ore). "
-      + "Trailing sugerat: ~" + s + "%, de 2,5 ori atât; mai strâns, îl atinge zgomotul.";
+    t.textContent = "ZEC ~" + nr(miscare.pct, 1) + "% pe oră · trailing sugerat " + s + "%";
     b.textContent = "Pune " + s + "%";
     b.hidden = false;
     if (d.laSugestie) d.laSugestie();
@@ -848,6 +877,9 @@
   function recomandareRand(intrare, f) {
     var d = el("div", "m-sugestie m-recomandare");
     d.appendChild(el("span", "m-sugestie-text"));
+    d.appendChild(semnInfo("Recomandarea: trailing-ul sugerat; SL 1% sub minimul pe 24 h, dar nu mai aproape de intrare de "
+      + "2 × mișcarea pe oră; pornirea trailing-ului acolo unde primul lui prag e deja peste intrare (cu comisionul). "
+      + "Butonul completează SL, trailing și pornirea; TP rămâne cum e. Verifici și salvezi tu."));
     var rand = el("div", "m-sugestie-rand");
     var b = el("button", "m-sugestie-buton", "Pune recomandarea"); b.type = "button";
     b.title = "Completează SL, trailing și pornirea; TP rămâne cum e. Verifici și salvezi tu.";
@@ -865,9 +897,8 @@
       var x = recomandare(intrare(), f);
       b.hidden = !x;
       d.querySelector(".m-sugestie-text").textContent = x
-        ? "Recomandare: SL " + nr(x.sl, 0) + " · trailing " + procentText(x.pct) + " · pornește la " + nr(x.act, 0)
-          + " (de aici, pragul trailing-ului e peste intrare)."
-        : (miscare ? "Recomandare: scrie prețul și o calculez." : "Recomandare: se calculează cât se mișcă ZEC pe oră…");
+        ? "Recomandare: SL " + nr(x.sl, 0) + " · trailing " + procentText(x.pct) + "% · pornește la " + nr(x.act, 0)
+        : (miscare ? "Recomandare: după ce scrii prețul" : "Recomandare: se calculează…");
     };
     d.umple();
     return d;

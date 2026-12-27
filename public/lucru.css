@@ -214,7 +214,8 @@
   display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 0.6rem; margin-top: -0.2rem;
   font-size: 0.76rem; color: var(--muted);
 }
-.m-sugestie-text { flex: 1 1 14rem; }
+.m-sugestie-text { flex: 0 1 auto; }
+.m-sugestie > .m-info { margin-left: 0; margin-right: auto; }   /* „i”-ul lângă text, restul pe rândul următor */
 .m-sugestie-buton {
   font: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer; padding: 0.25rem 0.7rem;
   border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text);
@@ -283,3 +284,19 @@
   .m-total { font-size: 2rem; }
   .m-card { padding: 1.1rem 1.1rem; }
 }
+
+/* Explicațiile: un „i” mic, discret; textul apare la hover, la focus sau la click (27.12.2026) */
+.m-info { position: relative; display: inline-flex; vertical-align: middle; margin-left: 0.35rem; cursor: help; outline: none; }
+.m-info-semn {
+  display: inline-flex; align-items: center; justify-content: center; width: 0.95rem; height: 0.95rem;
+  border-radius: 50%; border: 1px solid var(--line); color: var(--muted); font-size: 0.62rem; font-weight: 700;
+  font-style: normal; line-height: 1; background: transparent; transition: border-color 0.15s, color 0.15s;
+}
+.m-info:hover .m-info-semn, .m-info:focus-visible .m-info-semn, .m-info.deschis .m-info-semn { border-color: var(--muted); color: var(--text); }
+.m-info-text {
+  display: none; position: absolute; z-index: 20; top: calc(100% + 0.4rem); left: -0.6rem; width: max-content; max-width: 19rem;
+  padding: 0.55rem 0.7rem; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text);
+  font-size: 0.78rem; font-weight: 400; font-style: normal; line-height: 1.4; letter-spacing: 0; text-transform: none;
+  white-space: normal; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+.m-info:hover .m-info-text, .m-info:focus-visible .m-info-text, .m-info.deschis .m-info-text { display: block; }
