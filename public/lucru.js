@@ -199,8 +199,6 @@
         poz.textContent = semn(x, 2) + " USDC"; poz.className = clasa(x);
         pp.textContent = semn(x / p.cost * 100, 2) + "%";
       } else { poz.textContent = "—"; poz.className = ""; pp.textContent = ""; }
-      r("nota").textContent = "Pornită pe " + new Date(b.pornita).toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest" })
-        + ". Valoarea ZEC e socotită la bid, fără comisionul de vânzare. Prețul mediu include comisionul de cumpărare.";
       r("comision-proc").textContent = nr(s.comision, 3);
     }
 
