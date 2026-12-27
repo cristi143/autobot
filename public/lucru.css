@@ -172,6 +172,8 @@
 }
 .m-zec-var { font-size: 0.88rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .m-zec-detalii { font-variant-numeric: tabular-nums; }
+.m-min24 { color: color-mix(in srgb, var(--jos) 60%, var(--muted)); font-weight: 600; }   /* roșu stins */
+.m-max24 { color: color-mix(in srgb, var(--sus) 60%, var(--muted)); font-weight: 600; }   /* verde stins */
 
 .m-alerta {
   margin: 0 0 1rem; padding: 0.7rem 1rem; border-radius: 10px; font-size: 0.86rem;

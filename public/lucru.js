@@ -161,9 +161,15 @@
       var vr = r("zec-var");
       vr.textContent = carte && isFinite(carte.var24) ? semn(carte.var24, 2) + "% în 24 h" : "";
       vr.className = "m-zec-var " + (carte ? clasa(carte.var24 / 100) : "");
-      r("zec-detalii").textContent = carte
-        ? "bid " + nr(carte.bid, 2) + " · ask " + nr(carte.ask, 2) + " · max 24 h " + nr(carte.max24, 2) + " · min 24 h " + nr(carte.min24, 2)
-        : "";
+      // doar minimul și maximul pe 24 h (bid și ask se văd la ordin, unde contează)
+      var det = r("zec-detalii");
+      det.textContent = "";
+      if (carte) {
+        det.appendChild(document.createTextNode("min 24 h "));
+        det.appendChild(el("span", "m-min24", nr(carte.min24, 2)));
+        det.appendChild(document.createTextNode(" · max 24 h "));
+        det.appendChild(el("span", "m-max24", nr(carte.max24, 2)));
+      }
     }
 
     function sumar() {
