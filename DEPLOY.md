@@ -61,7 +61,7 @@ Deploy-ul rămâne manual; cronul aduce doar codul.
 | Cron | Ce face | Cât de des | Setarea în cPanel |
 |---|---|---|---|
 | `bot.php` | motorul botului | o dată pe oră, la minutul 2 | Minute `2`, restul `*` |
-| `manual.php` | executorul băncilor manuale (TP, SL, cumpărare la preț) | la fiecare minut | toate `*` |
+| `manual.php` | executorul băncilor manuale (TP, SL, cumpărare la preț, intrarea automată) | la fiecare minut | toate `*` |
 | `ijkl.php` | executorul băncilor I–N (din 26.12.2026, `docs/plan-banci-ijkl.md`) | la fiecare minut | toate `*` |
 | `git fetch` | aduce codul de pe GitHub | la 5 minute | |
 
@@ -168,6 +168,7 @@ autobot/
 │   ├── migratii/2026-12-01-banca-manuala.sql m_banci + m_tranzactii
 │   ├── migratii/2026-12-02-doua-banci-tp-sl.sql băncile 2 (Cristi) și 3 (Claude), TP/SL, m_ordine
 │   ├── migratii/2026-12-26-banci-ijkl.sql tabelele x_* (băncile I, J, K, L)
+│   ├── migratii/2026-12-27-intrare-automata.sql tabela m_auto (intrarea automată pe CR și AD)
 │   ├── migratii/2026-09-19-unealta.sql   tabelele u_* (unealta retrasă, rămân în bază)
 │   ├── config.exemplu.php
 │   └── README.md            cum se pregătește baza

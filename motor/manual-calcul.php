@@ -14,8 +14,15 @@
 
 declare(strict_types=1);
 
+// Intrarea automată (27.12.2026) folosește regulile de armare ale băncilor I–N, din același dosar.
+require_once __DIR__ . '/ijkl-reguli.php';
+
 const M_ORDIN_MINIM = 1.0;    // USDC; sub atât, ordinul e praf
 const M_TOLERANTA   = 0.01;   // USDC; diferențe de rotunjire între pagină și server
+
+// Intrarea automată pe CR și AD: o singură combinație din grila ZEC 08–10, aleasă de Cristi.
+const M_AUTO_ARMARE    = 480;   // 08:00 New York (aleasă de Cristi, 27.12.2026)
+const M_AUTO_FEREASTRA = 160;   // minute
 
 /**
  * Socotește un ordin. Nu scrie nimic.
@@ -117,7 +124,8 @@ function m_pozitie(array $tr): array {
 }
 
 function m_nr(float $x): string { return number_format($x, 2, ',', '.'); }
-function m_procentText(float $p): string { return rtrim(rtrim(number_format($p, 2, ',', ''), '0'), ',') . '%'; }
+function m_scurt(float $x): string { return rtrim(rtrim(number_format($x, 2, ',', ''), '0'), ','); }
+function m_procentText(float $p): string { return m_scurt($p) . '%'; }
 
 /* ======================================================= ordinele automate */
 
@@ -280,4 +288,126 @@ function m_pasMinut(array $s, array $m, float $f): array {
         }
     }
     return ['stare' => $s, 'evenimente' => $ev];
+}
+
+
+/* ===================================================== intrarea automată */
+
+/**
+ * Intrarea automată a unei bănci manuale (CR, AD), pe un minut ÎNCHIS. Pură.
+ *
+ * Regula de intrare e a băncilor I–N, pe o singură combinație (M_AUTO_ARMARE, M_AUTO_FEREASTRA):
+ * la ora armării (New York) ia prețul de referință p0 = deschiderea minutului; după X_ASTEPT% din
+ * fereastră, dacă ZEC urcă la p0 + X_Y·ATR cumpără, dacă scade la p0 − X_X·ATR renunță pentru ziua
+ * aceea; ambele în același minut = renunță (prudent); la sfârșitul ferestrei, nimic.
+ * Execuția, ca la cumpărarea „stop” din pagină: la prag sau la deschidere, dacă a deschis peste.
+ * Cumpără cu `procent` din USDC. Dacă banca are deja ZEC (≥ M_ORDIN_MINIM USDC), sare ziua.
+ * Ieșirile, toate opționale: TP / SL / trailing, în % față de prețul de intrare, devin ale poziției
+ * (se judecă din minutul următor, ca la orice cumpărare la preț); limita de timp și «nu merge» ca la
+ * băncile I–N (m_autoIesire, la deschiderea minutului).
+ *
+ * $a = ['activ' => bool, 'procent' => float, 'tp_pct' => ?float, 'sl_pct' => ?float, 'trail_pct' => ?float,
+ *       'ore' => ?float, 'stag_h' => ?float, 'stag_x' => ?float,
+ *       'de_la' => int (armările de la acest moment), 'armat' => ?array, 'poz' => ?array]
+ * $s = starea băncii, ca la m_pasMinut; $prev = deschiderea minutului judecat înainte
+ * $atrLa = fn(int $t0): ?float — ATR-ul zilnic cunoscut la armare
+ *
+ * @return array [$a, $s, $evenimente]; evenimente: ['fel' => 'auto_armat', 'armat'] |
+ *   ['fel' => 'auto', 'ordin', 'armat', 'pret'] | ['fel' => 'auto_rezultat', 'rezultat' =>
+ *   'renunt'|'nimic'|'sarit'|'fara_atr'|'anulat', 't0', 'motiv'?]
+ */
+function m_autoMinut(array $a, array $s, array $m, int $prev, float $f, callable $atrLa): array {
+    $ev = [];
+    if (empty($a['activ'])) return [$a, $s, $ev];
+    if ($a['armat'] === null) {
+        $t0 = x_momentArmare(x_ziUtc($m['t']), M_AUTO_ARMARE);
+        if ($prev < $t0 && $t0 <= $m['t'] && $m['t'] - $t0 <= X_FARA_DATE_MS && $t0 >= (int)$a['de_la']) {
+            $atr = $atrLa($t0);
+            if ($atr === null) {
+                $ev[] = ['fel' => 'auto_rezultat', 'rezultat' => 'fara_atr', 't0' => $t0, 't' => $m['t']];
+            } else {
+                $a['armat'] = x_armeaza(['stare' => 'liber'], $t0, (float)$m['o'], $atr, M_AUTO_FEREASTRA)['armat'];
+                $ev[] = ['fel' => 'auto_armat', 'armat' => $a['armat'], 't' => $m['t']];
+            }
+        }
+    }
+    if ($a['armat'] === null) return [$a, $s, $ev];
+    $d = x_judecaLumanare($a['armat'], $m);
+    if ($d === null) return [$a, $s, $ev];
+    $t0 = $a['armat']['t0'];
+    if ($d['fel'] !== 'intrare') {
+        $ev[] = ['fel' => 'auto_rezultat', 'rezultat' => $d['fel'], 't0' => $t0, 't' => $m['t']];
+    } else {
+        $pret = (float)$d['pret'];
+        if ($s['zec'] * $pret >= M_ORDIN_MINIM) {
+            $ev[] = ['fel' => 'auto_rezultat', 'rezultat' => 'sarit', 't0' => $t0, 't' => $m['t'], 'pret' => $pret,
+                     'motiv' => 'banca avea deja ZEC'];
+        } else {
+            $o = m_ordin('buy', 'procent', (float)$a['procent'], $s['usdc'], $s['zec'], $pret, $pret, $f);
+            if (!$o['ok']) {
+                $ev[] = ['fel' => 'auto_rezultat', 'rezultat' => 'anulat', 't0' => $t0, 't' => $m['t'], 'motiv' => $o['eroare']];
+            } else {
+                $s['usdc'] = $o['usdc']; $s['zec'] = $o['zec'];
+                $s['tp'] = $a['tp_pct'] !== null ? $pret * (1 + $a['tp_pct'] / 100) : null;
+                $s['sl'] = $a['sl_pct'] !== null ? $pret * (1 - $a['sl_pct'] / 100) : null;
+                $s['trail'] = $a['trail_pct'] !== null ? m_trailPornit((float)$a['trail_pct'], null, $pret) : null;
+                $ore = $a['ore'] ?? null; $sh = $a['stag_h'] ?? null;
+                $a['poz'] = ['t' => $m['t'], 'pret' => $pret, 'atr' => $a['armat']['atr'],
+                             'scad_timp' => $ore ? $m['t'] + (int)round($ore * X_ORA_MS) : null,
+                             'scad_stag' => $sh ? $m['t'] + (int)round($sh * X_ORA_MS) : null,
+                             'nivel_stag' => $pret + (float)($a['stag_x'] ?? 0) * $a['armat']['atr'],
+                             'ore' => $ore, 'stag_h' => $sh, 'stag_x' => $a['stag_x'] ?? null];
+                $ev[] = ['fel' => 'auto', 'ordin' => $o, 'armat' => $a['armat'], 'pret' => $pret, 't' => $m['t']];
+            }
+        }
+    }
+    $a['armat'] = null;
+    return [$a, $s, $ev];
+}
+
+/**
+ * Ieșirile automate ale poziției deschise de intrarea automată, la deschiderea minutului $m (ca la
+ * băncile I–N și în Sim13): întâi limita de timp, apoi verificarea «nu merge» (o singură dată: dacă
+ * prețul e sub intrare + stag_x·ATR, vinde; altfel nu se mai verifică). Vinde TOT ZEC-ul băncii, la
+ * deschiderea minutului. Dacă banca nu mai are ZEC (TP, SL, trailing sau vânzare de mână), poziția
+ * automată s-a încheiat. Pură.
+ *
+ * @return array [$a, $s, $evenimente]; eveniment: ['fel' => 'auto_iesire', 'ordin', 'motiv', 't']
+ */
+function m_autoIesire(array $a, array $s, array $m, float $f): array {
+    $p = $a['poz'] ?? null;
+    if ($p === null) return [$a, $s, []];
+    if (!($s['zec'] > 0)) { $a['poz'] = null; return [$a, $s, []]; }
+    $motiv = null;
+    if ($p['scad_timp'] !== null && $m['t'] >= $p['scad_timp']) {
+        $motiv = 'a expirat timpul (' . m_scurt((float)$p['ore']) . ' h)';
+    } elseif ($p['scad_stag'] !== null && $m['t'] >= $p['scad_stag']) {
+        if ((float)$m['o'] >= $p['nivel_stag']) { $a['poz']['scad_stag'] = null; return [$a, $s, []]; }
+        $motiv = 'nu merge la ' . m_scurt((float)$p['stag_h']) . ' h';
+    }
+    if ($motiv === null) return [$a, $s, []];
+    $o = m_ordin('sell', 'procent', 100, $s['usdc'], $s['zec'], (float)$m['o'], (float)$m['o'], $f);
+    $s['usdc'] = $o['usdc']; $s['zec'] = 0.0; $s['tp'] = null; $s['sl'] = null; $s['trail'] = null;
+    $a['poz'] = null;
+    return [$a, $s, [['fel' => 'auto_iesire', 'ordin' => $o, 'motiv' => $motiv, 't' => $m['t']]]];
+}
+
+/** Verifică setările intrării automate. Întoarce mesajul de eroare sau null. */
+function m_verificaAuto(float $procent, ?float $tp, ?float $sl, ?float $trail,
+                        ?float $ore = null, ?float $stagH = null, ?float $stagX = null): ?string {
+    if (!($procent >= 1 && $procent <= 100)) return 'Procentul din bancă trebuie să fie între 1% și 100%.';
+    if ($ore !== null && !($ore >= 1 && $ore <= 720)) return 'Limita de timp: între 1 și 720 de ore.';
+    if ($stagH !== null && !($stagH >= 1 && $stagH <= 720)) return '«Nu merge»: verificarea între 1 și 720 de ore.';
+    if ($stagH !== null && $ore !== null && $stagH >= $ore) return '«Nu merge» trebuie verificat înaintea limitei de timp.';
+    if ($stagX !== null && $stagH === null) return '«Nu merge» are nevoie și de ora verificării.';
+    if ($stagX !== null && !($stagX >= -5 && $stagX <= 5)) return '«Nu merge»: pragul între −5 și +5 ATR.';
+    if ($tp !== null && !($tp > 0 && $tp <= 1000)) return 'Take profit: între 0 și 1000% peste intrare.';
+    if ($sl !== null && !($sl > 0 && $sl < 100)) return 'Stop loss: între 0 și 100% sub intrare.';
+    if ($trail !== null && ($e = m_verificaTrail($trail, null))) return $e;
+    return null;
+}
+
+/** „08:00 New York · fereastra 140′” */
+function m_autoCombinatie(): string {
+    return x_hhmm(M_AUTO_ARMARE) . ' New York · fereastra ' . M_AUTO_FEREASTRA . '′';
 }

@@ -105,7 +105,14 @@ Arhivă, doar de citit (`M_ARHIVA`): 1 = proba din 01.12, 2 și 3 = întrecerea 
   dacă pragul nou ar fi ≥ ultima închidere de 1 minut (`m_trailAuto`): auto-update nu vinde
   singur. Fără trailing, `trail_auto` revine la 0. Executorul merge și fără coloană.
 - Calcule pure în `motor/manual-calcul.php` (folosite și de API), probă
-  `motor/probe/manual-matematica.php` (68).
+  `motor/probe/manual-matematica.php` (146).
+- **Intrarea automată** (27.12.2026, migrația `2026-12-27-intrare-automata.sql`, tabela `m_auto`, sursa `auto`):
+  cardul „Intrare automată” din CR și AD; stăpânul o pornește și alege % din USDC și ieșirile. Regula băncilor I–N
+  pe O SINGURĂ combinație fixată în cod (`M_AUTO_ARMARE` = 08:00 NY, `M_AUTO_FEREASTRA` = 160, aleasă de Cristi).
+  Sare ziua dacă banca are deja ZEC. Ieșiri opționale: limită de timp și „nu merge” ca la I–N (implicit 34 h și
+  11 h / +0,5 ATR, setările lui Cristi din Sim16), plus TP / SL / trailing în % de la intrare. `m_autoMinut` și
+  `m_autoIesire` în `manual-calcul.php` (cere `ijkl-reguli.php`); executorul merge și fără tabelă. Proba pe
+  ZECUSDC 2025-11 … 2026-12: 61/61 tranzacții identice cu Sim13 (minute și prețuri), și rulat în 4049 de bucăți.
 - În capul ambelor taburi: prețul curent ZECUSDC (ticker/24hr Binance, la 3 s); scorul întrecerii a fost scos (02.12.2026), API-ul încă trimite `intrecere`.
 - Banca lui Claude e doar de citit în pagină; Claude tranzacționează prin API și își
   scrie motivul în `nota`. Jurnalul lui, local: `../jurnal-claude-banca.md`.
