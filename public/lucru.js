@@ -46,11 +46,22 @@
     s.appendChild(el("span", "m-info-semn", "i"));
     var t = el("span", "m-info-text", text); t.setAttribute("role", "tooltip");
     s.appendChild(t);
+    // pe ecran îngust, textul se mută la stânga cât să nu iasă din pagină
+    function aseaza() {
+      t.style.left = "";
+      var w = document.documentElement.clientWidth, b = t.getBoundingClientRect();
+      if (!b.width) return;
+      var muta = Math.max(0, b.right - (w - 8));
+      if (b.left - muta < 8) muta = b.left - 8;
+      if (muta) t.style.left = (parseFloat(getComputedStyle(t).left) - muta) + "px";
+    }
+    s.addEventListener("mouseenter", aseaza);
+    s.addEventListener("focus", aseaza);
     s.addEventListener("click", function (ev) {
       ev.preventDefault(); ev.stopPropagation();        // într-un <label>, click-ul nu mai mută cursorul în câmp
       var era = s.classList.contains("deschis");
       Array.prototype.forEach.call(document.querySelectorAll(".m-info.deschis"), function (x) { x.classList.remove("deschis"); });
-      if (!era) s.classList.add("deschis");
+      if (!era) { s.classList.add("deschis"); aseaza(); }
     });
     return s;
   }
@@ -657,7 +668,8 @@
       var titIa = card.querySelector(".m-titlu");
       var vechiInfo = titIa.querySelector(".m-info"); if (vechiInfo) vechiInfo.remove();
       titIa.appendChild(semnInfo(
-        "Intrarea, după simulator: la " + R.armare + " New York ia prețul de referință; după " + R.astept + "% din fereastra de "
+        (a.activ && !a.armat && a.urmatoarea ? "Următoarea armare: " + cand(a.urmatoarea) + " (" + R.armare + " NY).\n\n" : "")
+        + "Intrarea, după simulator: la " + R.armare + " New York ia prețul de referință; după " + R.astept + "% din fereastra de "
         + R.fereastra + " de minute, dacă ZEC urcă cu " + nr(R.y, 1) + " ATR (pe " + R.atr_n + " zile) peste el, cumpără; dacă scade întâi cu "
         + nr(R.x, 1) + " ATR, renunță pentru ziua aceea. Dacă banca are deja ZEC, sare ziua. Ieșirea: la cumpărare se pune singură "
         + "recomandarea (SL, trailing și pornirea lui), cu auto-update — ca butonul „Pune recomandarea”. O vezi și o poți muta în „Ordine automate”."));
@@ -666,8 +678,6 @@
       if (a.armat) {
         rand("Armată azi:", "preț de referință " + nr(a.armat.p0, 2) + " · cumpără la ≥ " + nr(a.armat.sus, 2) + " · renunță la ≤ "
           + nr(a.armat.jos, 2) + " · între " + oraNY(a.armat.tk) + " și " + oraNY(a.armat.tw) + " NY");
-      } else if (a.activ) {
-        rand("Următoarea armare:", cand(a.urmatoarea) + " (" + R.armare + " NY)");
       }
       if (a.ultima) {
         rand("Ultima armare:", cand(a.ultima.t0) + " — " + (IA_REZ[a.ultima.rezultat] || a.ultima.rezultat)
@@ -689,10 +699,10 @@
       var cp = campPret("Cât din bancă", "procent", null, "", "%");
       cp.querySelector("input").value = nr(a.procent === null ? 100 : a.procent, a.procent % 1 ? 1 : 0);
       g.appendChild(cp);
-      c.appendChild(g);
       var bt = el("button", "m-buton principal", "Salvează"); bt.type = "button";
       bt.disabled = trimite || (!iaMurdar && a.procent !== null);
-      c.appendChild(bt);
+      g.appendChild(bt);                                // pe același rând cu bifa și procentul
+      c.appendChild(g);
       Array.prototype.forEach.call(c.querySelectorAll("input"), function (i) {
         i.addEventListener(i.type === "checkbox" ? "change" : "input", function () { iaMurdar = true; bt.disabled = trimite; });
         if (i.type !== "checkbox") i.addEventListener("keydown", function (ev) { if (ev.key === "Enter") salveazaIa(); });
