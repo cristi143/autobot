@@ -13,9 +13,10 @@
  *        (o cheie lipsă = șters, ca la TP/SL; trail_auto = executorul ține distanța la cea sugerată)
  *   POST {banca, actiune:'cumpara_la', pret, mod, valoare, tp?, sl?, trail_pct?, trail_activare?, nota?}
  *   POST {banca, actiune:'anuleaza'}   -> retrage cumpărarea la preț
- *   POST {banca, actiune:'auto', activ:bool, procent, tp_pct?, sl_pct?, trail_pct?, ore?, stag_h?, stag_x?}
+ *   POST {banca, actiune:'auto', activ:bool, procent}
  *                                      -> intrarea automată (27.12.2026, tabela m_auto): regula băncilor I–N
- *                                          pe combinația din M_AUTO_*; o execută motor/manual.php
+ *                                          pe combinația din M_AUTO_*, ieșirea = recomandarea + auto-update;
+ *                                          o execută motor/manual.php
  *   POST {banca, actiune:'reset'}      -> banca o ia de la zero: M_RESET_CAPITAL USDC, 0 ZEC,
  *                                          tranzacțiile și ordinele ei ȘTERSE, data pornirii = acum
  *                                          (doar CR și AD, M_RESETABILE; ireversibil)
@@ -150,11 +151,6 @@ function m_autoStare(PDO $pdo, int $banca): ?array {
                      'y' => X_Y, 'x' => X_X, 'atr_n' => X_ATR_N, 'text' => m_autoCombinatie()],
         'activ' => $a !== null && (int)$a['activ'] === 1,
         'procent' => $a === null ? null : (float)$a['procent'],
-        'tp_pct' => $a === null ? null : m_fl($a['tp_pct']), 'sl_pct' => $a === null ? null : m_fl($a['sl_pct']),
-        'trail_pct' => $a === null ? null : m_fl($a['trail_pct']),
-        'ore' => $a === null ? null : m_fl($a['ore']), 'stag_h' => $a === null ? null : m_fl($a['stag_h']),
-        'stag_x' => $a === null ? null : m_fl($a['stag_x']),
-        'poz' => $a === null || $a['poz'] === null ? null : json_decode($a['poz'], true),
         'de_la' => $a === null ? null : (int)$a['de_la'],
         'armat' => $a === null || $a['armat'] === null ? null : json_decode($a['armat'], true),
         'ultima' => $a === null || $a['ultima'] === null ? null : json_decode($a['ultima'], true),
@@ -339,16 +335,8 @@ try {
 
     if ($actiune === 'auto') {
         $activ = !empty($in['activ']);
-        $procent = is_numeric($in['procent'] ?? null) ? (float)$in['procent'] : NAN;
-        $num = function (string $k, string $ce) use ($in, $nu): ?float {
-            if (!array_key_exists($k, $in) || $in[$k] === null || $in[$k] === '') return null;
-            if (!is_numeric($in[$k])) $nu("$ce trebuie să fie un număr (%).");
-            return (float)$in[$k];
-        };
-        $tpp = $num('tp_pct', 'Take profit'); $slp = $num('sl_pct', 'Stop loss'); $trp = $num('trail_pct', 'Trailing-ul');
-        $ore = $num('ore', 'Limita de timp'); $sth = $num('stag_h', '«Nu merge»'); $stx = $num('stag_x', 'Pragul «nu merge»');
-        if ($sth !== null && $stx === null) $stx = 0.0;
-        if ($e = m_verificaAuto(is_nan($procent) ? 0.0 : $procent, $tpp, $slp, $trp, $ore, $sth, $stx)) $nu($e);
+        $procent = is_numeric($in['procent'] ?? null) ? (float)$in['procent'] : 0.0;
+        if ($e = m_verificaAuto($procent)) $nu($e);
         $st = $pdo->prepare("SELECT activ, de_la, armat FROM m_auto WHERE banca_id = ?");
         $st->execute([$banca]);
         $vechi = $st->fetch() ?: null;
@@ -356,27 +344,16 @@ try {
         // pornită acum: armările de acum încolo; oprită: armarea în curs se retrage
         $deLa = $activ && !$eraActiv ? $acum : ($vechi === null ? $acum : (int)$vechi['de_la']);
         $armat = $activ && $eraActiv ? $vechi['armat'] : null;
-        // poziția deschisă (`poz`) își păstrează ieșirile de la intrare, oricum s-ar schimba setările
         if ($vechi === null) {
-            $pdo->prepare("INSERT INTO m_auto (banca_id, activ, procent, tp_pct, sl_pct, trail_pct, ore, stag_h, stag_x, de_la, armat, actualizat_la)
-                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-                ->execute([$banca, $activ ? 1 : 0, m_dec($procent, 2), m_decN($tpp, 3), m_decN($slp, 3), m_decN($trp, 3),
-                           m_decN($ore, 2), m_decN($sth, 2), m_decN($stx, 3), $deLa, $armat, $acum]);
+            $pdo->prepare("INSERT INTO m_auto (banca_id, activ, procent, de_la, armat, actualizat_la) VALUES (?, ?, ?, ?, ?, ?)")
+                ->execute([$banca, $activ ? 1 : 0, m_dec($procent, 2), $deLa, $armat, $acum]);
         } else {
-            $pdo->prepare("UPDATE m_auto SET activ = ?, procent = ?, tp_pct = ?, sl_pct = ?, trail_pct = ?, ore = ?, stag_h = ?, stag_x = ?,
-                           de_la = ?, armat = ?, actualizat_la = ? WHERE banca_id = ?")
-                ->execute([$activ ? 1 : 0, m_dec($procent, 2), m_decN($tpp, 3), m_decN($slp, 3), m_decN($trp, 3),
-                           m_decN($ore, 2), m_decN($sth, 2), m_decN($stx, 3), $deLa, $armat, $acum, $banca]);
+            $pdo->prepare("UPDATE m_auto SET activ = ?, procent = ?, de_la = ?, armat = ?, actualizat_la = ? WHERE banca_id = ?")
+                ->execute([$activ ? 1 : 0, m_dec($procent, 2), $deLa, $armat, $acum, $banca]);
         }
-        $iesiri = [];
-        if ($ore !== null) $iesiri[] = 'vinde după ' . m_scurt($ore) . ' h';
-        if ($sth !== null) $iesiri[] = 'nu merge la ' . m_scurt($sth) . ' h (+' . m_scurt($stx) . ' ATR)';
-        if ($tpp !== null) $iesiri[] = 'TP +' . m_procentText($tpp);
-        if ($slp !== null) $iesiri[] = 'SL −' . m_procentText($slp);
-        if ($trp !== null) $iesiri[] = 'trailing ' . m_procentText($trp);
         $mesaj = $activ
-            ? 'Intrarea automată e pornită: ' . m_autoCombinatie() . ', ' . m_procentText($procent) . ' din USDC · '
-              . ($iesiri ? implode(' · ', $iesiri) . '.' : 'fără ieșire automată: poziția rămâne până o vinzi tu.')
+            ? 'Intrarea automată e pornită: ' . m_autoCombinatie() . ', ' . m_procentText($procent)
+              . ' din bancă. La cumpărare se pune recomandarea (SL, trailing, pornire) cu auto-update.'
             : 'Intrarea automată e oprită.' . ($eraActiv && $vechi['armat'] !== null ? ' Armarea de azi a fost retrasă.' : '');
     }
 
@@ -390,7 +367,7 @@ try {
                        trail_varf = NULL, trail_auto = 0, tpsl_de_la = NULL WHERE id = ?")
             ->execute([m_dec(M_RESET_CAPITAL), m_dec(M_RESET_CAPITAL), $acum, $acum, $acum, $banca]);
         try {      // armarea de dinainte nu mai are ce căuta în banca nouă; setările rămân
-            $pdo->prepare("UPDATE m_auto SET armat = NULL, poz = NULL, ultima = NULL, de_la = ? WHERE banca_id = ?")
+            $pdo->prepare("UPDATE m_auto SET armat = NULL, ultima = NULL, de_la = ? WHERE banca_id = ?")
                 ->execute([$acum, $banca]);
         } catch (PDOException $e) { if ($e->getCode() !== '42S02') throw $e; }
         $mesaj = 'Banca a pornit de la zero: ' . m_nr(M_RESET_CAPITAL) . ' USDC, nicio tranzacție.';

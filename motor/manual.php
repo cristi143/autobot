@@ -5,8 +5,8 @@
  * Execută ce au cerut oamenii (Cristi) și Claude din pagină / API:
  * take profit, stop loss, trailing și cumpărarea la preț. Nu ia nicio decizie proprie.
  * Din 27.12.2026, și INTRAREA AUTOMATĂ, dacă stăpânul băncii a pornit-o din pagină (tabela m_auto):
- * regula băncilor I–N pe o singură combinație (m_autoMinut, manual-calcul.php); ieșirea rămâne
- * TP / SL / trailing-ul lui.
+ * regula băncilor I–N pe o singură combinație (m_autoMinut, manual-calcul.php); la cumpărare pune
+ * recomandarea (SL, trailing-ul sugerat cu pornirea lui) și bifează auto-update, ca butonul din pagină.
  * Singura potrivire automată e cea cerută din pagină: trailing-ul cu „auto-update” ia
  * distanța sugerată (2,5 × cât se mișcă ZEC pe oră), fără să vândă vreodată din cauza ei.
  *
@@ -85,9 +85,10 @@ if ($deLa <= $ultimInchis) {
     }
 }
 
-/* ---- trailing-ul sugerat, cerut doar dacă vreo bancă are auto-update ---- */
-$sugerat = false;                                   // false = necerut; null = n-a mers
-function trailSugerat(): ?float {
+/* ---- lumânările de 1h (ultimele 26, ultima încă deschisă), cerute o dată, doar dacă e nevoie ---- */
+function ore1h(): ?array {
+    static $k = false;
+    if ($k !== false) return $k;
     if ($fis = getenv('AUTOBOT_ORE')) {
         $k = json_decode((string)file_get_contents($fis), true);
     } else {
@@ -96,7 +97,36 @@ function trailSugerat(): ?float {
         $r = curl_exec($ch); $cod = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
         $k = $cod === 200 ? json_decode((string)$r, true) : null;
     }
-    if (!is_array($k)) { fwrite(STDERR, "Binance 1h: fără date, auto-update sărit\n"); return null; }
+    if (!is_array($k)) { fwrite(STDERR, "Binance 1h: fără date\n"); $k = null; }
+    return $k;
+}
+
+/* ---- mișcarea pe oră și minimul pe 24 h, pentru recomandarea intrării automate ---- */
+$miscareLa = function (int $t): ?array {
+    // probă locală: AUTOBOT_ORE_DIN = minutele (JSON de klines) din care se fac lumânările de 1h de până la $t
+    if ($fis = getenv('AUTOBOT_ORE_DIN')) {
+        static $min = null;
+        if ($min === null) { $min = json_decode((string)file_get_contents($fis), true); }
+        $ore = [];
+        foreach ($min as $x) {
+            $tm = (int)$x[0];
+            if ($tm > $t) break;
+            if ($tm < $t - 27 * 3600000) continue;
+            $h = intdiv($tm, 3600000);
+            if (!isset($ore[$h])) $ore[$h] = ['h' => (float)$x[2], 'l' => (float)$x[3], 'c' => (float)$x[4]];
+            else { $ore[$h]['h'] = max($ore[$h]['h'], (float)$x[2]); $ore[$h]['l'] = min($ore[$h]['l'], (float)$x[3]); $ore[$h]['c'] = (float)$x[4]; }
+        }
+        return m_miscareSiMinim(array_slice(array_values($ore), -26));
+    }
+    $k = ore1h();
+    return $k === null ? null : m_miscareSiMinim(array_map(fn($x) => ['h' => (float)$x[2], 'l' => (float)$x[3], 'c' => (float)$x[4]], $k));
+};
+
+/* ---- trailing-ul sugerat, cerut doar dacă vreo bancă are auto-update ---- */
+$sugerat = false;                                   // false = necerut; null = n-a mers
+function trailSugerat(): ?float {
+    $k = ore1h();
+    if ($k === null) { fwrite(STDERR, "auto-update sărit\n"); return null; }
     $c = array_map(fn($x) => ['h' => (float)$x[2], 'l' => (float)$x[3], 'c' => (float)$x[4]], array_slice($k, 0, -1));  // ultima e încă deschisă
     $m = m_miscarePeOra($c);
     return $m === null ? null : m_trailSugerat($m);
@@ -155,19 +185,12 @@ foreach ($banci as $bRand) {
         $ar = $st->fetch() ?: null;
     }
     $ia = $ar === null ? null : ['activ' => (int)$ar['activ'] === 1, 'procent' => (float)$ar['procent'],
-        'tp_pct' => $fl($ar['tp_pct']), 'sl_pct' => $fl($ar['sl_pct']), 'trail_pct' => $fl($ar['trail_pct']),
-        'ore' => $fl($ar['ore']), 'stag_h' => $fl($ar['stag_h']), 'stag_x' => $fl($ar['stag_x']),
-        'de_la' => (int)$ar['de_la'], 'armat' => $ar['armat'] === null ? null : json_decode($ar['armat'], true),
-        'poz' => $ar['poz'] === null ? null : json_decode($ar['poz'], true)];
+        'de_la' => (int)$ar['de_la'], 'armat' => $ar['armat'] === null ? null : json_decode($ar['armat'], true)];
     $autoUltima = null; $prev = $verificat;
 
     foreach ($lum as $m) {
         if ($m['t'] <= $verificat) continue;
         $ultim = $m['t'];
-        $evPre = [];
-        if ($ia !== null) {                              // ieșirile automate (timp, «nu merge»): la deschiderea minutului
-            [$ia, $s, $evPre] = m_autoIesire($ia, $s, $m, $f);
-        }
         // ce e pus după începutul minutului nu se judecă pe minutul ăsta
         $intrare = $s;
         if ($m['t'] < $tpslDeLa)  { $intrare['tp'] = null; $intrare['sl'] = null; $intrare['trail'] = null; }
@@ -177,9 +200,8 @@ foreach ($banci as $bRand) {
         if ($m['t'] < $tpslDeLa)  { $n['tp'] = $s['tp']; $n['sl'] = $s['sl']; $n['trail'] = $s['trail']; }
         if ($m['t'] < $ordinDeLa) { $n['ordin'] = $s['ordin']; }
         $s = $n;                                         // vârful trailing-ului urcă și fără tranzacții
-        $r['evenimente'] = array_merge($evPre, $r['evenimente']);
         if ($ia !== null) {                              // intrarea automată, după TP/SL/ordin în același minut
-            [$ia, $s, $evA] = m_autoMinut($ia, $s, $m, $prev, $f, $atrLa);
+            [$ia, $s, $evA] = m_autoMinut($ia, $s, $m, $prev, $f, $atrLa, $miscareLa);
             foreach ($evA as $e) {
                 if ($e['fel'] === 'auto_armat') {
                     spune("banca $id: intrare automată armată, p0 {$e['armat']['p0']}, sus " . round($e['armat']['sus'], 4)
@@ -209,16 +231,14 @@ foreach ($banci as $bRand) {
             }
             $x = $e['ordin'];
             $sursa = $e['fel'] === 'cumparare' ? 'ordin' : $e['fel'];
-            if ($e['fel'] === 'auto_iesire') $sursa = 'auto';
             $cerere = $e['fel'] === 'auto'
                 ? 'Auto ' . x_hhmm(M_AUTO_ARMARE) . ' NY/' . M_AUTO_FEREASTRA . '′ · ' . $x['cerere']
-                : ($e['fel'] === 'auto_iesire' ? 'Auto · ' . $e['motiv']
                 : ($e['fel'] === 'cumparare'
                 ? ($o['tip'] === 'limita' ? 'Limită ' : 'Stop ') . m_nr((float)$o['pret']) . ' · ' . $x['cerere']
                 : ($e['fel'] === 'trailing'
                     ? 'Trailing ' . m_procentText((float)$e['trail']['pct']) . ' · vârf ' . m_nr((float)$e['trail']['varf'])
                       . ' · prag ' . m_nr((float)$e['prag'])
-                    : strtoupper($e['fel']) . ' ' . m_nr((float)$e['prag']))));
+                    : strtoupper($e['fel']) . ' ' . m_nr((float)$e['prag'])));
             $pdo->prepare("INSERT INTO m_tranzactii
                 (banca_id, moment, parte, sursa, cantitate, pret, valoare, comision, usdc_dupa, zec_dupa, bid, ask, cerere, nota)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
@@ -226,10 +246,13 @@ foreach ($banci as $bRand) {
                            dec($x['comision']), dec($x['usdc']), dec($x['zec']), dec($x['pret'], 8), dec($x['pret'], 8),
                            $cerere, $e['fel'] === 'cumparare' ? $o['nota']
                                     : ($e['fel'] === 'auto' ? 'armare ' . gmdate('d.m H:i', intdiv($e['armat']['t0'], 1000)) . ' UTC, p0 '
-                                       . m_nr($e['armat']['p0']) . ', prag ' . m_nr($e['armat']['sus']) . ' (+' . X_Y . ' ATR)' : null)]);
+                                       . m_nr($e['armat']['p0']) . ', prag ' . m_nr($e['armat']['sus']) . ' (+' . X_Y . ' ATR) · recomandarea: SL '
+                                       . ($s['sl'] === null ? '—' : m_nr($e['rec']['sl'])) . ', trailing ' . m_procentText($e['rec']['pct'])
+                                       . ' de la ' . m_nr($e['rec']['act']) . ', auto-update (ZEC ~' . number_format($e['miscare'], 2, ',', '') . '%/oră)' : null)]);
             if ($e['fel'] === 'auto') {
                 $autoUltima = ['rezultat' => 'intrare', 't0' => $e['armat']['t0'], 't' => $e['t'], 'pret' => $e['pret']];
-                if ($s['tp'] !== null || $s['sl'] !== null || $s['trail'] !== null) $tpslDeLa = $m['t'] + MIN_MS;
+                $tpslDeLa = $m['t'] + MIN_MS;                // SL și trailing-ul se judecă din minutul următor
+                $b['trail_auto'] = 1;                        // auto-update bifat, ca după „Pune recomandarea”
             }
             if ($e['fel'] === 'cumparare') {
                 $pdo->prepare("UPDATE m_ordine SET stare = 'executat', incheiat_la = ?, tranzactie_id = ? WHERE id = ?")
@@ -245,7 +268,11 @@ foreach ($banci as $bRand) {
     $areAuto = array_key_exists('trail_auto', $b);          // coloana vine din migrația 2026-12-05
     $auto = $areAuto && (int)$b['trail_auto'] === 1 && $s['trail'] !== null;
     if ($auto && $s['zec'] > 0 && $lum) {
-        if ($sugerat === false) $sugerat = trailSugerat();
+        if ($sugerat === false) {
+            // probă locală pe istoric: sugestia din lumânările de 1h de la sfârșitul rulării, nu de azi
+            $mi = getenv('AUTOBOT_ORE_DIN') ? $miscareLa(end($lum)['t']) : null;
+            $sugerat = getenv('AUTOBOT_ORE_DIN') ? ($mi === null ? null : m_trailSugerat($mi['pct'])) : trailSugerat();
+        }
         if ($sugerat !== null) {
             $nou = m_trailAuto($s['trail'], $sugerat, end($lum)['c']);
             if (abs($nou['pct'] - $s['trail']['pct']) > 1e-9) {
@@ -267,8 +294,8 @@ foreach ($banci as $bRand) {
     $par[] = $id;
     $pdo->prepare("$sql WHERE id = ?")->execute($par);
     if ($ia !== null) {
-        $sqlA = "UPDATE m_auto SET armat = ?, poz = ?" . ($autoUltima !== null ? ", ultima = ?" : "") . " WHERE banca_id = ?";
-        $parA = [$ia['armat'] === null ? null : json_encode($ia['armat']), $ia['poz'] === null ? null : json_encode($ia['poz'])];
+        $sqlA = "UPDATE m_auto SET armat = ?" . ($autoUltima !== null ? ", ultima = ?" : "") . " WHERE banca_id = ?";
+        $parA = [$ia['armat'] === null ? null : json_encode($ia['armat'])];
         if ($autoUltima !== null) $parA[] = json_encode($autoUltima);
         $parA[] = $id;
         $pdo->prepare($sqlA)->execute($parA);

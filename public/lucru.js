@@ -608,21 +608,12 @@
     }
 
     /* ---- intrarea automată ---- */
-    function nrScurt(x) { return x === null || x === undefined ? "" : nr(x, x % 1 ? (Math.abs(x * 100 % 10) > 1e-9 ? 2 : 1) : 0); }
     function oraNY(ms) {
       return new Date(ms).toLocaleTimeString("ro-RO", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" });
     }
-    function textIesiri(a) {
-      var x = [];
-      if (a.ore !== null) x.push("vinde după " + nrScurt(a.ore) + " h");
-      if (a.stag_h !== null) x.push("la " + nrScurt(a.stag_h) + " h vinde dacă nu e cel puțin la intrare + " + nrScurt(a.stag_x || 0) + " ATR");
-      if (a.tp_pct !== null) x.push("TP +" + nrScurt(a.tp_pct) + "%");
-      if (a.sl_pct !== null) x.push("SL −" + nrScurt(a.sl_pct) + "%");
-      if (a.trail_pct !== null) x.push("trailing " + nrScurt(a.trail_pct) + "%");
-      return x.length ? x.join(" · ") : "fără ieșire automată (vinzi tu)";
-    }
     var IA_REZ = { intrare: "a cumpărat", renunt: "a renunțat (prețul a scăzut întâi)", nimic: "fereastra s-a încheiat fără prag",
                    sarit: "sărită: banca avea deja ZEC", fara_atr: "sărită: n-a primit ATR-ul de la Binance",
+                   fara_recomandare: "sărită: n-a putut calcula recomandarea (Binance)",
                    anulat: "n-a putut cumpăra", armat: "armată" };
 
     function panouIa() {
@@ -630,16 +621,16 @@
       card.hidden = !a;
       if (!a) return;
       var st = r("ia-stare");
-      st.textContent = a.activ ? (a.armat ? "armată acum" : a.poz ? "în poziție" : "pornită") : (a.poz ? "oprită · poziție deschisă" : "oprită");
+      st.textContent = a.activ ? (a.armat ? "armată acum" : "pornită") : "oprită";
       st.className = "m-stare " + (a.activ ? "activ" : "");
       if (iaMurdar && editabila) return;             // nu rescriem ce scrie utilizatorul
       c.textContent = "";
       var R = a.regula;
       c.appendChild(el("p", "m-ia-regula",
-        "Regula băncilor din tabul ZEC 08–10, pe o singură combinație: armare la " + R.armare + " New York, fereastra "
-        + R.fereastra + " de minute. După " + R.astept + "% din fereastră, dacă ZEC urcă cu " + nr(R.y, 1) + " ATR (pe "
-        + R.atr_n + " zile) peste prețul de la armare, cumpără; dacă scade întâi cu " + nr(R.x, 1)
-        + " ATR, renunță pentru ziua aceea. Dacă banca are deja ZEC în acel moment, sare ziua."));
+        "Intrarea, după simulator: la " + R.armare + " New York ia prețul de referință; după " + R.astept + "% din fereastra de "
+        + R.fereastra + " de minute, dacă ZEC urcă cu " + nr(R.y, 1) + " ATR (pe " + R.atr_n + " zile) peste el, cumpără; dacă scade întâi cu "
+        + nr(R.x, 1) + " ATR, renunță pentru ziua aceea. Dacă banca are deja ZEC, sare ziua. Ieșirea: la cumpărare se pune singură "
+        + "recomandarea (SL, trailing și pornirea lui), cu auto-update — ca butonul „Pune recomandarea”. O vezi și o poți muta în „Ordine automate”."));
       var ul = el("ul", "m-ia-randuri");
       function rand(eticheta, text) { var li = el("li"); li.appendChild(el("span", "m-sub", eticheta + " ")); li.appendChild(el("b", "", text)); ul.appendChild(li); }
       if (a.armat) {
@@ -648,48 +639,29 @@
       } else if (a.activ) {
         rand("Următoarea armare:", cand(a.urmatoarea) + " (" + R.armare + " NY)");
       }
-      if (a.poz) {
-        rand("Poziție automată:", "cumpărat la " + nr(a.poz.pret, 2) + " pe " + cand(a.poz.t)
-          + (a.poz.scad_stag ? " · verificare «nu merge» " + cand(a.poz.scad_stag) + " (sub " + nr(a.poz.nivel_stag, 2) + " vinde)" : "")
-          + (a.poz.scad_timp ? " · vinde " + cand(a.poz.scad_timp) : ""));
-      }
       if (a.ultima) {
         rand("Ultima armare:", cand(a.ultima.t0) + " — " + (IA_REZ[a.ultima.rezultat] || a.ultima.rezultat)
-          + (a.ultima.pret ? " la " + nr(a.ultima.pret, 2) : "") + (a.ultima.motiv && a.ultima.rezultat === "anulat" ? " (" + a.ultima.motiv + ")" : ""));
+          + (a.ultima.pret && a.ultima.rezultat === "intrare" ? " la " + nr(a.ultima.pret, 2) : "")
+          + (a.ultima.motiv && a.ultima.rezultat === "anulat" ? " (" + a.ultima.motiv + ")" : ""));
       }
-      if (a.procent !== null) rand("Setări:", nrScurt(a.procent) + "% din USDC · " + textIesiri(a));
       if (ul.children.length) c.appendChild(ul);
 
       if (!editabila) {
-        if (!a.activ) c.appendChild(el("p", "m-auto-gol", info.om + " nu are intrarea automată pornită."));
+        c.appendChild(el("p", "m-auto-gol", a.activ ? info.om + " cumpără automat " + nr(a.procent, a.procent % 1 ? 1 : 0) + "% din bancă."
+                                                    : info.om + " nu are intrarea automată pornită."));
         return;
       }
-      // formularul; prima dată, cu setările lui Cristi din Sim16 (34 h, «nu merge» 11 h / +0,5 ATR)
-      var nou = a.procent === null;
+      var g = el("div", "m-ia-grila");
       var lb = el("label", "m-sugestie-auto");
       var bifa = el("input"); bifa.type = "checkbox"; bifa.setAttribute("data-c", "activ"); bifa.checked = a.activ;
       lb.appendChild(bifa); lb.appendChild(document.createTextNode("Pornită"));
-      c.appendChild(lb);
-      function camp(eticheta, cheie, val, unitate, cls) {
-        var l = campPret(eticheta, cheie, null, cls || "", unitate);
-        l.querySelector("input").value = val === null || val === undefined ? "" : nrScurt(val);
-        return l;
-      }
-      c.appendChild(el("p", "m-ia-grupa", "Cât cumpără și când vinde (gol = fără)"));
-      var g = el("div", "m-ia-grila");
-      g.appendChild(camp("Din USDC", "procent", nou ? 100 : a.procent, "%"));
-      g.appendChild(camp("Vinde după", "ore", nou ? 34 : a.ore, "h"));
-      g.appendChild(camp("«Nu merge» la", "stag_h", nou ? 11 : a.stag_h, "h"));
-      g.appendChild(camp("… sub intrare +", "stag_x", nou ? 0.5 : a.stag_x, "ATR"));
-      g.appendChild(camp("TP peste intrare", "tp_pct", nou ? null : a.tp_pct, "%", "tp"));
-      g.appendChild(camp("SL sub intrare", "sl_pct", nou ? null : a.sl_pct, "%", "sl"));
-      g.appendChild(camp("Trailing", "trail_pct", nou ? null : a.trail_pct, "%", "tr"));
+      g.appendChild(lb);
+      var cp = campPret("Cât din bancă", "procent", null, "", "%");
+      cp.querySelector("input").value = nr(a.procent === null ? 100 : a.procent, a.procent % 1 ? 1 : 0);
+      g.appendChild(cp);
       c.appendChild(g);
-      c.appendChild(el("p", "m-sub", "Ieșirile se fixează la cumpărare: schimbările de aici contează de la următoarea intrare. "
-        + "TP / SL / trailing-ul poziției le poți muta și din „Ordine automate”. Oprirea retrage doar armarea; o poziție "
-        + "deschisă își păstrează ieșirea la timp."));
-      var bt = el("button", "m-buton principal", "Salvează"); bt.type = "button"; bt.setAttribute("data-c", "salveaza-ia");
-      bt.disabled = trimite || (!iaMurdar && !nou);
+      var bt = el("button", "m-buton principal", "Salvează"); bt.type = "button";
+      bt.disabled = trimite || (!iaMurdar && a.procent !== null);
       c.appendChild(bt);
       Array.prototype.forEach.call(c.querySelectorAll("input"), function (i) {
         i.addEventListener(i.type === "checkbox" ? "change" : "input", function () { iaMurdar = true; bt.disabled = trimite; });
@@ -700,11 +672,10 @@
 
     function salveazaIa() {
       if (trimite) return;
-      var c = r("panou-ia"), q = function (k) { return citeste(c.querySelector('[data-c="' + k + '"]').value); };
-      var corp = { actiune: "auto", activ: c.querySelector('[data-c="activ"]').checked, procent: q("procent"), ore: q("ore"),
-                   stag_h: q("stag_h"), stag_x: q("stag_x"), tp_pct: q("tp_pct"), sl_pct: q("sl_pct"), trail_pct: q("trail_pct") };
-      var gresit = Object.keys(corp).some(function (k) { return typeof corp[k] === "number" && isNaN(corp[k]); });
-      if (gresit) { mesaj("mesaj-ia", "Număr greșit.", "rau", false); return; }
+      var c = r("panou-ia");
+      var corp = { actiune: "auto", activ: c.querySelector('[data-c="activ"]').checked,
+                   procent: citeste(c.querySelector('[data-c="procent"]').value) };
+      if (corp.procent === null || isNaN(corp.procent)) { mesaj("mesaj-ia", "Scrie cât din bancă (%).", "rau", false); return; }
       if (document.activeElement) document.activeElement.blur();
       iaMurdar = false;
       trimiteLa(corp, "mesaj-ia").catch(function () { iaMurdar = true; });
