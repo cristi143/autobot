@@ -352,9 +352,9 @@ try {
                 ->execute([$activ ? 1 : 0, m_dec($procent, 2), $deLa, $armat, $acum, $banca]);
         }
         $mesaj = $activ
-            ? 'Intrarea automată e pornită: ' . m_autoCombinatie() . ', ' . m_procentText($procent)
+            ? 'Tranzacționarea automată e pornită: ' . m_autoCombinatie() . ', ' . m_procentText($procent)
               . ' din bancă. La cumpărare se pune recomandarea (SL, trailing, pornire) cu auto-update.'
-            : 'Intrarea automată e oprită.' . ($eraActiv && $vechi['armat'] !== null ? ' Armarea de azi a fost retrasă.' : '');
+            : 'Tranzacționarea automată e oprită.' . ($eraActiv && $vechi['armat'] !== null ? ' Armarea de azi a fost retrasă.' : '');
     }
 
     if ($actiune === 'reset') {

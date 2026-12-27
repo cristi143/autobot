@@ -688,14 +688,21 @@
 
       if (!editabila) {
         c.appendChild(el("p", "m-auto-gol", a.activ ? info.om + " cumpără automat " + nr(a.procent, a.procent % 1 ? 1 : 0) + "% din bancă."
-                                                    : info.om + " nu are intrarea automată pornită."));
+                                                    : info.om + " nu are tranzacționarea automată pornită."));
         return;
       }
       var g = el("div", "m-ia-grila");
-      var lb = el("label", "m-sugestie-auto");
-      var bifa = el("input"); bifa.type = "checkbox"; bifa.setAttribute("data-c", "activ"); bifa.checked = a.activ;
-      lb.appendChild(bifa); lb.appendChild(document.createTextNode("Pornită"));
-      g.appendChild(lb);
+      // întrerupătorul: pornește/oprește pe loc (se salvează odată cu procentul din câmp)
+      var sw = el("button", "m-intrerupator" + (a.activ ? " pornit" : "")); sw.type = "button";
+      sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", a.activ ? "true" : "false");
+      sw.setAttribute("data-c", "activ");
+      var pista = el("span", "m-intr-pista");
+      pista.appendChild(el("span", "m-intr-buton"));
+      sw.appendChild(pista);
+      sw.appendChild(el("span", "m-intr-text", a.activ ? "Pornită" : "Oprită"));
+      sw.disabled = trimite;
+      sw.addEventListener("click", function () { comutaIa(sw); });
+      g.appendChild(sw);
       var cp = campPret("Cât din bancă", "procent", null, "", "%");
       cp.querySelector("input").value = nr(a.procent === null ? 100 : a.procent, a.procent % 1 ? 1 : 0);
       g.appendChild(cp);
@@ -704,16 +711,40 @@
       g.appendChild(bt);                                // pe același rând cu bifa și procentul
       c.appendChild(g);
       Array.prototype.forEach.call(c.querySelectorAll("input"), function (i) {
-        i.addEventListener(i.type === "checkbox" ? "change" : "input", function () { iaMurdar = true; bt.disabled = trimite; });
-        if (i.type !== "checkbox") i.addEventListener("keydown", function (ev) { if (ev.key === "Enter") salveazaIa(); });
+        i.addEventListener("input", function () { iaMurdar = true; bt.disabled = trimite; });
+        i.addEventListener("keydown", function (ev) { if (ev.key === "Enter") salveazaIa(); });
       });
       bt.addEventListener("click", salveazaIa);
+    }
+
+    function puneIntrerupator(sw, pornit) {
+      sw.classList.toggle("pornit", pornit);
+      sw.setAttribute("aria-checked", pornit ? "true" : "false");
+      sw.querySelector(".m-intr-text").textContent = pornit ? "Pornită" : "Oprită";
+    }
+    function comutaIa(sw) {
+      if (trimite) return;
+      var c = r("panou-ia"), nou = !sw.classList.contains("pornit");
+      var p = citeste(c.querySelector('[data-c="procent"]').value);
+      if (p === null || isNaN(p)) {
+        mesaj("mesaj-ia", "Scrie întâi cât din bancă (%).", "rau", false);
+        sw.classList.remove("refuz"); void sw.offsetWidth; sw.classList.add("refuz");   // clatină întrerupătorul
+        return;
+      }
+      puneIntrerupator(sw, nou);                     // pe loc, fără să aștepte serverul
+      if (nou) { sw.classList.remove("salt"); void sw.offsetWidth; sw.classList.add("salt"); }
+      if (navigator.vibrate) navigator.vibrate(nou ? [12, 40, 18] : 10);
+      if (document.activeElement) document.activeElement.blur();
+      iaMurdar = false;
+      trimiteLa({ actiune: "auto", activ: nou, procent: p }, "mesaj-ia").catch(function () {
+        puneIntrerupator(sw, !nou); iaMurdar = true;
+      });
     }
 
     function salveazaIa() {
       if (trimite) return;
       var c = r("panou-ia");
-      var corp = { actiune: "auto", activ: c.querySelector('[data-c="activ"]').checked,
+      var corp = { actiune: "auto", activ: c.querySelector('[data-c="activ"]').classList.contains("pornit"),
                    procent: citeste(c.querySelector('[data-c="procent"]').value) };
       if (corp.procent === null || isNaN(corp.procent)) { mesaj("mesaj-ia", "Scrie cât din bancă (%).", "rau", false); return; }
       if (document.activeElement) document.activeElement.blur();
