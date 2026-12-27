@@ -274,15 +274,15 @@
 .m-ia-randuri b { font-variant-numeric: tabular-nums; }
 .m-ia-grila { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem 1.2rem; margin: 0.6rem 0 0.2rem; }
 
-.m-ia-grila > .m-buton { min-height: 2.75rem; }
-.m-ia-grila .m-auto-camp { width: 11rem; }
-.m-ia-grila .m-auto-indiciu { display: none; }
+.m-ia-salvat { display: inline-block; margin-left: 0.5rem; font-size: 0.76rem; font-weight: 650;
+  color: var(--sus); animation: m-ia-salvat 2.5s ease forwards; }
+@keyframes m-ia-salvat { 0% { opacity: 0; transform: translateX(-4px); } 12%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.m-ia-procente { display: grid; gap: 0.35rem; width: 20rem; max-width: 100%; }
+.m-ia-procente .m-procente.mic { margin-top: 0; }
 @media (max-width: 520px) {                                 /* pe telefon: bifa, procentul și butonul pe un rând */
   .m-ia-grila { gap: 0.6rem 0.6rem; }
-  .m-ia-grila .m-auto-camp { width: 5.4rem; }
-  .m-ia-grila > .m-buton { padding-left: 0.85rem; padding-right: 0.85rem; }
-  .m-intrerupator { gap: 0; padding: 0; }
-  .m-intrerupator .m-intr-text { display: none; }   /* pe telefon starea o spune pastila din colț */
+  .m-ia-procente { width: 100%; }                             /* butoanele pe un rând întreg, sub întrerupător */
+  .m-intrerupator { gap: 0.45rem; padding: 0; }
 }
 .m-tabel tr.cu-nota td { border-bottom: 0; padding-bottom: 0.2rem; }
 .m-tabel tr.m-rand-nota td { padding-top: 0; white-space: normal; }

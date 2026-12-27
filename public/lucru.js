@@ -115,6 +115,7 @@
     var cump = { procent: 100, valori: {} };     // formularul de cumpărare la preț (păstrat între redesenări)
     var desenat = null;                          // starea după care s-au construit panourile automate
     var iaMurdar = false;                        // formularul intrării automate are schimbări nesalvate
+    var iaSalvatLa = 0;                          // când s-a salvat procentul, pentru „✓ salvat”
 
     r("card-ordin").hidden = !editabila;
     r("reset-zona").hidden = !editabila;
@@ -703,18 +704,27 @@
       sw.disabled = trimite;
       sw.addEventListener("click", function () { comutaIa(sw); });
       g.appendChild(sw);
-      var cp = campPret("Cât din bancă", "procent", null, "", "%");
-      cp.querySelector("input").value = nr(a.procent === null ? 100 : a.procent, a.procent % 1 ? 1 : 0);
-      g.appendChild(cp);
-      var bt = el("button", "m-buton principal", "Salvează"); bt.type = "button";
-      bt.disabled = trimite || (!iaMurdar && a.procent !== null);
-      g.appendChild(bt);                                // pe același rând cu bifa și procentul
-      c.appendChild(g);
-      Array.prototype.forEach.call(c.querySelectorAll("input"), function (i) {
-        i.addEventListener("input", function () { iaMurdar = true; bt.disabled = trimite; });
-        i.addEventListener("keydown", function (ev) { if (ev.key === "Enter") salveazaIa(); });
+      // cât din bancă: butoane ca la „La piață, acum”; un apăsat = salvat
+      var pc = el("div", "m-ia-procente");
+      var etP = el("span", "m-auto-eticheta", "Cât din bancă");
+      if (Date.now() - iaSalvatLa < 2500) etP.appendChild(el("span", "m-ia-salvat", "✓ salvat"));
+      pc.appendChild(etP);
+      var pr = el("div", "m-procente mic");
+      [10, 25, 50, 75, 100].forEach(function (x) {
+        var b = el("button", a.procent === x ? "activ" : "", x + "%"); b.type = "button"; b.disabled = trimite;
+        b.addEventListener("click", function () {
+          if (a.procent === x) return;
+          Array.prototype.forEach.call(pr.children, function (y) { y.classList.toggle("activ", y === b); });
+          salveazaIa(x);
+        });
+        pr.appendChild(b);
       });
-      bt.addEventListener("click", salveazaIa);
+      pc.appendChild(pr);
+      if (a.procent !== null && [10, 25, 50, 75, 100].indexOf(a.procent) < 0) {
+        pc.appendChild(el("span", "m-auto-indiciu", "acum: " + nr(a.procent, a.procent % 1 ? 1 : 0) + "%"));
+      }
+      g.appendChild(pc);
+      c.appendChild(g);
     }
 
     function puneIntrerupator(sw, pornit) {
@@ -724,10 +734,9 @@
     }
     function comutaIa(sw) {
       if (trimite) return;
-      var c = r("panou-ia"), nou = !sw.classList.contains("pornit");
-      var p = citeste(c.querySelector('[data-c="procent"]').value);
-      if (p === null || isNaN(p)) {
-        mesaj("mesaj-ia", "Scrie întâi cât din bancă (%).", "rau", false);
+      var nou = !sw.classList.contains("pornit"), p = v.stare.auto.procent;
+      if (p === null) {
+        mesaj("mesaj-ia", "Alege întâi cât din bancă (%).", "rau", false);
         sw.classList.remove("refuz"); void sw.offsetWidth; sw.classList.add("refuz");   // clatină întrerupătorul
         return;
       }
@@ -741,15 +750,14 @@
       });
     }
 
-    function salveazaIa() {
+    function salveazaIa(procent) {
       if (trimite) return;
       var c = r("panou-ia");
-      var corp = { actiune: "auto", activ: c.querySelector('[data-c="activ"]').classList.contains("pornit"),
-                   procent: citeste(c.querySelector('[data-c="procent"]').value) };
-      if (corp.procent === null || isNaN(corp.procent)) { mesaj("mesaj-ia", "Scrie cât din bancă (%).", "rau", false); return; }
+      var corp = { actiune: "auto", activ: c.querySelector('[data-c="activ"]').classList.contains("pornit"), procent: procent };
       if (document.activeElement) document.activeElement.blur();
       iaMurdar = false;
-      trimiteLa(corp, "mesaj-ia").catch(function () { iaMurdar = true; });
+      iaSalvatLa = Date.now();                         // panoul redesenat după răspuns arată „✓ salvat”
+      trimiteLa(corp, "mesaj-ia").catch(function () { iaMurdar = true; iaSalvatLa = 0; });
     }
 
     /* ---- istoricul ---- */
